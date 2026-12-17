@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Open book pages -->
+  <path d="M108 156 C108 142 120 132 134 134 C178 140 220 152 256 172 C292 152 334 140 378 134 C392 132 404 142 404 156 L404 344 C404 356 394 366 382 368 C338 374 294 384 256 402 C218 384 174 374 130 368 C118 366 108 356 108 344 Z" fill="#FAF7F2"/>
+  <line x1="256" y1="172" x2="256" y2="402" stroke="#CBD5E1" stroke-width="5"/>
+  <!-- Left page lines -->
+  <rect x="140" y="190" width="84" height="12" rx="6" fill="#94A3B8"/>
+  <rect x="140" y="220" width="68" height="12" rx="6" fill="#2563EB"/>
+  <rect x="140" y="250" width="88" height="12" rx="6" fill="#94A3B8"/>
+  <rect x="140" y="280" width="54" height="12" rx="6" fill="#DC2626"/>
+  <rect x="140" y="310" width="76" height="12" rx="6" fill="#94A3B8"/>
+  <!-- Right page lines -->
+  <rect x="284" y="190" width="84" height="12" rx="6" fill="#94A3B8"/>
+  <rect x="284" y="220" width="70" height="12" rx="6" fill="#16A34A"/>
+  <rect x="284" y="250" width="88" height="12" rx="6" fill="#94A3B8"/>
+  <rect x="284" y="280" width="62" height="12" rx="6" fill="url(#gold)"/>
+  <rect x="284" y="310" width="78" height="12" rx="6" fill="#94A3B8"/>
+  <!-- German tricolor micro-accent -->
+  <rect x="184" y="92" width="48" height="10" rx="5" fill="#111827"/>
+  <rect x="232" y="92" width="48" height="10" rx="5" fill="#DC2626"/>
+  <rect x="280" y="92" width="48" height="10" rx="5" fill="#F59E0B"/>
+</svg>

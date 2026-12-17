@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LeseKontext — Almanca Kitap Okuma & Bağlamsal Metin Analizi</title>
+  <meta name="theme-color" content="#1E293B" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./assets/icon-192.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div id="jsAppShell">
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btnToggleSidebar" class="btn btn-icon" title="Kitaplığı Aç/Kapat" aria-label="Kitaplığı Aç/Kapat">
+        ☰
+      </button>
+      <div class="brand">
+        <img src="./assets/icon.svg" alt="LeseKontext" class="brand-icon" />
+        <span>LeseKontext</span>
+        <span class="brand-badge hide-mobile">DE → TR</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btnInstallPwa" class="btn btn-secondary hidden" title="Telefona Uygulama Olarak Yükle">
+        <span>📲</span>
+        <span>Yükle</span>
+      </button>
+      <button id="btnNewPage" class="btn btn-primary">
+        <span>＋</span>
+        <span>Sayfa / PDF / Fotoğraf</span>
+      </button>
+      <button id="btnApiStatus" class="api-pill hide-mobile" title="Yapay Zeka API Ayarları">
+        <span class="api-dot"></span>
+        <span id="apiStatusLabel">Demo Modu</span>
+      </button>
+      <button id="btnOpenSettings" class="btn btn-icon" title="Ayarlar" aria-label="Ayarlar">
+        ⚙
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN 3-COLUMN WORKSPACE -->
+  <div id="workspace" class="workspace">
+    <!-- LEFT SIDEBAR: KİTAPLIK -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Kitaplık & Sayfalar</span>
+        <button id="btnSidebarAdd" class="btn btn-sm btn-secondary">＋ Ekle</button>
+      </div>
+      <div id="pageList" class="page-list"></div>
+      <div class="sidebar-footer">
+        <div id="localDictBadge" style="font-size:11.5px; color:var(--text-secondary); background:var(--bg-subtle); padding:6px 9px; border-radius:8px;">
+          📚 WortKompass Belleği yükleniyor...
+        </div>
+        <div style="font-size:11.5px; color:var(--text-muted); line-height:1.45;">
+          <strong style="color:var(--text-primary);">Artikel Renkleri:</strong>
+          <span style="color:var(--der-color); font-weight:700;">der</span> ·
+          <span style="color:var(--die-color); font-weight:700;">die</span> ·
+          <span style="color:var(--das-color); font-weight:700;">das</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER: KİTAP OKUYUCU -->
+    <main id="readerStage" class="reader-stage show-saved show-highlights">
+      <!-- Okuyucu Araç Çubuğu -->
+      <div class="reader-toolbar">
+        <div class="reader-controls">
+          <div class="theme-pills" role="group" aria-label="Okuma Teması">
+            <button class="theme-pill active" data-theme-set="paper">Kağıt</button>
+            <button class="theme-pill" data-theme-set="light">Aydınlık</button>
+            <button class="theme-pill" data-theme-set="dark">Gece</button>
+          </div>
+          <button id="btnFontDec" class="btn btn-sm btn-secondary" title="Yazıyı Küçült">A−</button>
+          <button id="btnFontInc" class="btn btn-sm btn-secondary" title="Yazıyı Büyüt">A＋</button>
+          <button id="btnFontToggle" class="btn btn-sm btn-secondary" title="Serif / Sans Geçişi">Serif</button>
+        </div>
+
+        <div class="reader-controls">
+          <button id="btnToggleHighlights" class="btn btn-sm btn-secondary" title="Seviye & Ayrılabilen Fiil İşaretleri">
+            ✦ Vurgular
+          </button>
+          <button id="btnReadPage" class="btn btn-sm btn-secondary" title="Sayfayı Almanca Sesli Dinle">
+            🔊 Sayfayı Dinle
+          </button>
+          <button id="btnRunPageAnalysis" class="btn btn-sm btn-primary" title="Sayfanın CEFR seviye ve yapı analizini çalıştır">
+            📊 Seviye Analizi
+          </button>
+        </div>
+      </div>
+
+      <!-- Kitap Sayfası -->
+      <article id="bookSheet" class="book-sheet">
+        <div class="book-header">
+          <div>
+            <h1 id="bookTitle" class="book-title">—</h1>
+            <div id="bookMeta" class="book-meta"></div>
+          </div>
+          <div id="bookCefrContainer"></div>
+        </div>
+
+        <div class="reader-hint">
+          <span>💡 Herhangi bir <strong>Almanca kelimeye dokun</strong> — bağlamdaki anlamını, artikelini, ayrılabilen fiil eşini ve gramer notunu gör.</span>
+        </div>
+
+        <div id="bookContent" class="book-content"></div>
+
+        <div class="book-footer-bar">
+          <div class="legend-row">
+            <span class="legend-item">
+              <span class="legend-swatch" style="background:var(--verb-sep-color);"></span>
+              Ayrılabilen fiil
+            </span>
+            <span class="legend-item">
+              <span class="legend-swatch" style="background:#2563EB;"></span>
+              Önemli kelime
+            </span>
+            <span class="legend-item">
+              <span class="legend-swatch" style="background:#9333EA;"></span>
+              Deyim
+            </span>
+            <span class="legend-item">
+              <span class="legend-swatch" style="background:var(--accent); height:2px;"></span>
+              Defterimde kayıtlı
+            </span>
+          </div>
+          <span id="wordCountBadge"></span>
+        </div>
+      </article>
+    </main>
+
+    <!-- RIGHT INSPECTOR: KELİME KARTI / SAYFA ANALİZİ / DEFTER -->
+    <aside id="inspector" class="inspector">
+      <div class="inspector-tabs">
+        <button class="inspector-tab active" data-tab="word">🔍 Kelime</button>
+        <button class="inspector-tab" data-tab="analysis">📊 Analiz</button>
+        <button class="inspector-tab" data-tab="vocab">
+          📓 Defter <span id="vocabCount" class="tab-count">0</span>
+        </button>
+      </div>
+
+      <div class="inspector-body">
+        <!-- TAB 1: KELİME & CÜMLE KARTI -->
+        <section id="tabWord" class="tab-pane">
+          <div id="wordInspectorContent">
+            <div class="empty-state">
+              <div class="empty-state-icon">📖</div>
+              <h4>Bir kelimeye dokunun</h4>
+              <p>Sayfadaki herhangi bir Almanca kelimeye tıkladığınızda, <strong>o cümledeki bağlamsal anlamı</strong>, artikeli, ayrılabilen fiil eşi ve gramer açıklaması burada anında açılır.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: SAYFA CEFR & METİN ANALİZİ -->
+        <section id="tabAnalysis" class="tab-pane hidden">
+          <div id="analysisInspectorContent"></div>
+        </section>
+
+        <!-- TAB 3: KELİME DEFTERİ & ANKİ -->
+        <section id="tabVocab" class="tab-pane hidden">
+          <div class="vocab-toolbar">
+            <input id="vocabSearch" type="search" class="input-field" placeholder="Kelime veya Türkçe anlam ara..." />
+            <div class="filter-chips" id="vocabFilters">
+              <button class="filter-chip active" data-filter="all">Tümü</button>
+              <button class="filter-chip" data-filter="der" style="color:var(--der-color);">der</button>
+              <button class="filter-chip" data-filter="die" style="color:var(--die-color);">die</button>
+              <button class="filter-chip" data-filter="das" style="color:var(--das-color);">das</button>
+              <button class="filter-chip" data-filter="verb">Fiil</button>
+              <button class="filter-chip" data-filter="new">Yeni</button>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="btnStartFlashcards" class="btn btn-sm btn-primary" style="flex:1;">🃏 Kart Çalış</button>
+              <button id="btnExportAnki" class="btn btn-sm btn-secondary" title="Anki için renk kodlu TSV indir">⬇ Anki (.tsv)</button>
+              <button id="btnExportCsv" class="btn btn-sm btn-secondary" title="Excel / CSV indir">⬇ CSV</button>
+            </div>
+          </div>
+          <div id="vocabList"></div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- MOBILE BOTTOM NAVIGATION -->
+  <nav class="mobile-nav" aria-label="Mobil Menü">
+    <button class="mobile-nav-btn" data-mobile-view="library">
+      <span>📚</span><span>Kitaplık</span>
+    </button>
+    <button class="mobile-nav-btn active" data-mobile-view="reader">
+      <span>📖</span><span>Okuyucu</span>
+    </button>
+    <button class="mobile-nav-btn" data-mobile-view="analysis">
+      <span>📊</span><span>Analiz</span>
+    </button>
+    <button class="mobile-nav-btn" data-mobile-view="vocab">
+      <span>📓</span><span>Defter</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: YENİ SAYFA / PDF / FOTOĞRAF EKLE -->
+  <div id="modalUpload" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalUploadTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalUploadTitle">Yeni Kitap Sayfası / Bölüm Ekle</h3>
+        <button class="btn btn-icon" data-close-modal="modalUpload">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="source-tabs">
+          <button class="source-tab active" data-source="pdf">
+            <span style="font-size:20px;">📄</span>
+            <span>PDF Kitap</span>
+          </button>
+          <button class="source-tab" data-source="photo">
+            <span style="font-size:20px;">📷</span>
+            <span>Fotoğraf / Kamera</span>
+          </button>
+          <button class="source-tab" data-source="text">
+            <span style="font-size:20px;">📝</span>
+            <span>Metin Yapıştır</span>
+          </button>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="inputBookTitle">Kitap / Bölüm Başlığı</label>
+            <input id="inputBookTitle" type="text" class="input-field" placeholder="Örn: Tschick — Bölüm 3" />
+          </div>
+          <div class="form-group">
+            <label for="inputBookPage">Sayfa / Yazar Notu (İsteğe bağlı)</label>
+            <input id="inputBookPage" type="text" class="input-field" placeholder="Örn: Sayfa 24 · Wolfgang Herrndorf" />
+          </div>
+        </div>
+
+        <!-- PANEL: PDF -->
+        <div id="sourcePdfPanel">
+          <div id="pdfDropzone" class="dropzone">
+            <div style="font-size:28px; margin-bottom:6px;">📄</div>
+            <strong>PDF dosyasını buraya bırak veya tıkla</strong>
+            <p style="margin:6px 0 0; font-size:12.5px; color:var(--text-muted);">
+              Çok sayfalı kitaplarda istediğin sayfayı seçip anında metne veya Vision OCR'a aktarabilirsin.
+            </p>
+            <input id="inputPdfFile" type="file" accept="application/pdf" class="hidden" />
+          </div>
+
+          <div id="pdfPreviewBox" class="preview-box hidden">
+            <div class="pdf-nav">
+              <button id="btnPdfPrev" class="btn btn-sm btn-secondary">← Önceki</button>
+              <span style="font-size:13px; font-weight:600;">
+                Sayfa <input id="inputPdfPageNum" type="number" min="1" value="1" style="width:58px; text-align:center; padding:4px; border:1px solid var(--border-color); border-radius:6px; background:var(--bg-card);" /> / <span id="pdfTotalPages">1</span>
+              </span>
+              <button id="btnPdfNext" class="btn btn-sm btn-secondary">Sonraki →</button>
+            </div>
+            <canvas id="pdfPreviewCanvas"></canvas>
+            <div style="display:flex; gap:8px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
+              <button id="btnPdfExtractText" class="btn btn-primary">⚡ Metni Çıkar (Dijital PDF)</button>
+              <button id="btnPdfOcrPage" class="btn btn-secondary">👁 Vision OCR ile Tara (Taranmış PDF)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL: FOTOĞRAF / KAMERA -->
+        <div id="sourcePhotoPanel" class="hidden">
+          <div id="photoDropzone" class="dropzone">
+            <div style="font-size:28px; margin-bottom:6px;">📷</div>
+            <strong>Kitap sayfasının fotoğrafını çek veya seç</strong>
+            <p style="margin:6px 0 0; font-size:12.5px; color:var(--text-muted);">
+              Yapay zeka satır sonu tirelerini düzeltip sayfayı temiz Almanca paragraflara dönüştürür.
+            </p>
+            <div style="display:flex; gap:8px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
+              <label class="btn btn-primary" style="cursor:pointer;">
+                📸 Kamera ile Çek
+                <input id="inputCameraFile" type="file" accept="image/*" capture="environment" class="hidden" />
+              </label>
+              <label class="btn btn-secondary" style="cursor:pointer;">
+                🖼 Galeriden Seç
+                <input id="inputGalleryFile" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div id="photoPreviewBox" class="preview-box hidden">
+            <img id="photoPreviewImg" alt="Sayfa Önizleme" />
+            <div style="margin-top:12px;">
+              <button id="btnRunPhotoOcr" class="btn btn-primary">✨ Fotoğraftan Almanca Metin Çıkar (OCR)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL: METİN DÜZENLEME / YAPIŞTIRMA -->
+        <div id="extractedTextWrap" class="form-group" style="margin-top:14px;">
+          <label for="inputExtractedText">Almanca Sayfa Metni (Kontrol edip düzenleyebilirsin)</label>
+          <textarea id="inputExtractedText" class="input-field" placeholder="Almanca metni buraya yapıştırabilir veya yukarıdan PDF / fotoğraf yükleyerek otomatik doldurabilirsin..."></textarea>
+        </div>
+
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-secondary); cursor:pointer;">
+          <input id="chkAutoAnalyze" type="checkbox" checked />
+          <span>Kaydettikten sonra sayfanın CEFR seviye & ayrılabilen fiil analizini otomatik çalıştır</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close-modal="modalUpload">Vazgeç</button>
+        <button id="btnSaveNewPage" class="btn btn-primary">📖 Sayfayı Oluştur ve Oku</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AYARLAR -->
+  <div id="modalSettings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalSettingsTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalSettingsTitle">Ayarlar & Yapay Zeka Bağlantısı</h3>
+        <button class="btn btn-icon" data-close-modal="modalSettings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="card" style="background:var(--accent-soft); border-color:var(--accent); margin-bottom:16px;">
+          <div style="font-size:13px; line-height:1.55;">
+            <strong>Ücretsiz Başlangıç İpucu:</strong> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent-text); font-weight:700;">Google AI Studio</a> üzerinden ücretsiz Gemini API anahtarı oluşturup aşağıya yapıştırabilirsin. Anahtarın yalnızca kendi tarayıcında (yerel) saklanır.
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="setProvider">AI Sağlayıcı</label>
+            <select id="setProvider" class="input-field">
+              <option value="gemini">Google Gemini (Önerilen — Ücretsiz Kota & Vision)</option>
+              <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="setModel">Model</label>
+            <select id="setModel" class="input-field"></select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="setApiKey">API Anahtarı</label>
+          <div style="display:flex; gap:8px;">
+            <input id="setApiKey" type="password" class="input-field" placeholder="AIzaSy... veya sk-..." autocomplete="off" />
+            <button id="btnTestApi" class="btn btn-secondary">Test Et</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="setUserLevel">Mevcut Almanca Seviyen</label>
+            <select id="setUserLevel" class="input-field">
+              <option value="A1">A1 — Başlangıç</option>
+              <option value="A2">A2 — Temel</option>
+              <option value="B1">B1 — Orta</option>
+              <option value="B2">B2 — Orta Üstü</option>
+              <option value="C1">C1 — İleri</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="setTtsRate">Sesli Okuma Hızı: <span id="ttsRateVal">0.9x</span></label>
+            <input id="setTtsRate" type="range" min="0.65" max="1.2" step="0.05" value="0.9" style="margin-top:8px;" />
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border-color); margin:16px 0;" />
+
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <div>
+            <div style="font-size:13px; font-weight:700;">Yedekleme (Kitaplık & Kelime Defteri)</div>
+            <div style="font-size:12px; color:var(--text-muted);">Verilerini JSON olarak dışa aktar veya başka cihazdan yükle.</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button id="btnExportBackup" class="btn btn-sm btn-secondary">⬇ Yedek İndir</button>
+            <label class="btn btn-sm btn-secondary" style="cursor:pointer;">
+              ⬆ Yedek Yükle
+              <input id="inputImportBackup" type="file" accept="application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close-modal="modalSettings">Kapat</button>
+        <button id="btnSaveSettings" class="btn btn-primary">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FLASHCARD ÇALIŞMA -->
+  <div id="modalFlashcards" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalFlashTitle">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-header">
+        <h3 id="modalFlashTitle">🃏 Kelime Kartları (Flashcards)</h3>
+        <button class="btn btn-icon" data-close-modal="modalFlashcards">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">
+          <span id="flashProgress">Kart 1 / 1</span>
+          <span>Kartı çevirmek için tıkla</span>
+        </div>
+
+        <div class="flashcard-stage">
+          <div id="flashcardEl" class="flashcard">
+            <div class="flashcard-face flashcard-front" id="flashFront"></div>
+            <div class="flashcard-face flashcard-back" id="flashBack"></div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+          <button id="btnFlashSpeak" class="btn btn-secondary">🔊 Dinle</button>
+          <button id="btnFlashAgain" class="btn btn-secondary" style="color:#DC2626;">↻ Tekrar Et</button>
+          <button id="btnFlashKnown" class="btn btn-primary" style="background:#16A34A;">✓ Biliyorum</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+  </div><!-- /#jsAppShell -->
+  <!-- NOJS_READER_SLOT -->
+
+  <!-- WortKompass Yerel Almanca Bellek Havuzu (A1-B2 Çekirdek + Lazy A-Z Meta) -->
+  <script defer src="./data/goethe-b1-b2.js"></script>
+  <script defer src="./data/b1-a-c.js"></script>
+  <script defer src="./data/b1-d-f.js"></script>
+  <script defer src="./data/b1-g-k.js"></script>
+  <script defer src="./data/b1-l-p.js"></script>
+  <script defer src="./data/b1-q-s.js"></script>
+  <script defer src="./data/b1-t-z.js"></script>
+  <script defer src="./data/a1-a2-extra.js"></script>
+  <script defer src="./data/cefr-levels.js"></script>
+  <script defer src="./data/lg/meta.js"></script>
+  <script defer src="./data/book-lexicon.js"></script>
+
+  <script defer src="./js/local-dict.js"></script>
+  <script defer src="./js/demo-data.js"></script>
+  <script defer src="./js/storage.js"></script>
+  <script defer src="./js/tts.js"></script>
+  <script defer src="./js/ai-service.js"></script>
+  <script defer src="./js/pdf-processor.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>

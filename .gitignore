@@ -1,0 +1,7 @@
+# Yerel PC betikleri ve tek dosya paketi (GitHub Pages için gerekmez)
+baslat.bat
+server.ps1
+paketle.ps1
+LeseKontext-Telefon.html
+.DS_Store
+Thumbs.db
