@@ -6,7 +6,8 @@ window.LeseStorage = (function () {
     PAGES: 'lesekontext_pages_v2',
     VOCAB: 'lesekontext_vocab_v1',
     SETTINGS: 'lesekontext_settings_v1',
-    ACTIVE_PAGE: 'lesekontext_active_page_v2'
+    ACTIVE_PAGE: 'lesekontext_active_page_v2',
+    SYNCED_BOOKS: 'lesekontext_synced_books_v1'
   };
 
   const DEFAULT_SETTINGS = {
@@ -56,14 +57,72 @@ window.LeseStorage = (function () {
   }
 
   function loadPages() {
+    const demos = window.LeseDemoData ? window.LeseDemoData.getDemoPages() : [];
     const raw = store.get(KEYS.PAGES);
     if (!raw) {
-      const demos = window.LeseDemoData ? window.LeseDemoData.getDemoPages() : [];
+      const bookIds = Array.from(new Set(demos.map((d) => d.bookId).filter(Boolean)));
+      store.set(KEYS.SYNCED_BOOKS, JSON.stringify(bookIds));
       savePages(demos);
       return demos;
     }
     const parsed = safeParse(raw, []);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+
+    // Mevcut yerleşik sayfalara eksik bookId / bookTitle alanlarını ekle
+    const demoById = new Map(demos.map((d) => [d.id, d]));
+    let dirty = false;
+    parsed.forEach((p) => {
+      const ref = demoById.get(p.id);
+      if (ref) {
+        if (!p.bookId && ref.bookId) {
+          p.bookId = ref.bookId;
+          dirty = true;
+        }
+        if (!p.bookTitle && ref.bookTitle) {
+          p.bookTitle = ref.bookTitle;
+          dirty = true;
+        }
+      } else if (!p.bookId) {
+        p.bookId = 'custom';
+        p.bookTitle = 'Kendi Sayfalarım';
+        dirty = true;
+      }
+    });
+
+    // Yeni eklenen yerleşik kitapları (örn. Der Mann ohne Gesicht) kullanıcı verilerini silmeden otomatik birleştir
+    const syncedBooks = new Set(safeParse(store.get(KEYS.SYNCED_BOOKS), []));
+    const existingIds = new Set(parsed.map((p) => p.id));
+    const newBuiltinPages = [];
+    const newlySyncedBookIds = new Set();
+
+    demos.forEach((d) => {
+      const bId = d.bookId || 'builtin';
+      if (!syncedBooks.has(bId) && !existingIds.has(d.id)) {
+        newBuiltinPages.push(d);
+        newlySyncedBookIds.add(bId);
+      }
+    });
+
+    if (newBuiltinPages.length > 0) {
+      const merged = [...newBuiltinPages, ...parsed];
+      newlySyncedBookIds.forEach((id) => syncedBooks.add(id));
+      // Mevcut kitapları da senkronize işaretle
+      parsed.forEach((p) => {
+        if (p.bookId && p.bookId !== 'custom') syncedBooks.add(p.bookId);
+      });
+      store.set(KEYS.SYNCED_BOOKS, JSON.stringify(Array.from(syncedBooks)));
+      savePages(merged);
+      // Yeni eklenen kitabı hemen açılışa getir (eski kitaplar Kitaplık'ta korunur)
+      if (newBuiltinPages[0] && newBuiltinPages[0].id) {
+        setActivePageId(newBuiltinPages[0].id);
+      }
+      return merged;
+    }
+
+    if (dirty) {
+      savePages(parsed);
+    }
+    return parsed;
   }
 
   function savePages(pages) {
@@ -79,6 +138,8 @@ window.LeseStorage = (function () {
     const record = Object.assign(
       {
         id: 'page-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        bookId: 'custom',
+        bookTitle: 'Kendi Sayfalarım',
         title: 'İsimsiz Sayfa',
         author: '',
         pageNumber: '',

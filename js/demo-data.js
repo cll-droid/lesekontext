@@ -6,6 +6,8 @@ window.LeseDemoData = (function () {
   const BOOK_PAGES = [
     {
       id: 'loewe-s17',
+      bookId: 'loewe-von-muenster',
+      bookTitle: 'Der Löwe von Münster (A2–B1)',
       title: 'Kapitel 2: Der Löwe von Münster (1)',
       author: 'Der Löwe von Münster',
       pageNumber: 'Sayfa 17',
@@ -227,6 +229,8 @@ Doch da irrt er. Eines Morgens um sechs stehen drei Männer vor der Tür: „Ges
     },
     {
       id: 'loewe-s18',
+      bookId: 'loewe-von-muenster',
+      bookTitle: 'Der Löwe von Münster (A2–B1)',
       title: 'Kapitel 2: Der Löwe von Münster (2)',
       author: 'Der Löwe von Münster',
       pageNumber: 'Sayfa 18',
@@ -448,6 +452,8 @@ In Französisch, dass die Franzosen keine Kultur haben.`,
     },
     {
       id: 'loewe-s19',
+      bookId: 'loewe-von-muenster',
+      bookTitle: 'Der Löwe von Münster (A2–B1)',
       title: 'Kapitel 2: Der Löwe von Münster (3)',
       author: 'Der Löwe von Münster',
       pageNumber: 'Sayfa 19',
@@ -651,6 +657,8 @@ Aber sie bleibt hinter der Tür stehen. Was haben die beiden Frauen?
     },
     {
       id: 'loewe-s20',
+      bookId: 'loewe-von-muenster',
+      bookTitle: 'Der Löwe von Münster (A2–B1)',
       title: 'Kapitel 2: Der Löwe von Münster (4)',
       author: 'Der Löwe von Münster',
       pageNumber: 'Sayfa 20',
@@ -848,6 +856,8 @@ Bernhard von Galen, der Bischof von Münster, spricht über die Aktionen der Naz
     },
     {
       id: 'loewe-s22',
+      bookId: 'loewe-von-muenster',
+      bookTitle: 'Der Löwe von Münster (A2–B1)',
       title: 'Aktivitäten: Leseverständnis (1–6)',
       author: 'Der Löwe von Münster · Alıştırmalar',
       pageNumber: 'Sayfa 22',
@@ -926,6 +936,8 @@ c) dass die Nazis niemanden ermorden.`,
     },
     {
       id: 'loewe-s23',
+      bookId: 'loewe-von-muenster',
+      bookTitle: 'Der Löwe von Münster (A2–B1)',
       title: 'Aktivitäten: Leseverständnis (7–8) & Futur',
       author: 'Der Löwe von Münster · Alıştırmalar',
       pageNumber: 'Sayfa 23',
@@ -1047,6 +1059,8 @@ Beispiel: Ich werde nach Amerika fahren. Setze die folgenden Sätze ins Futur:
     },
     {
       id: 'loewe-s24',
+      bookId: 'loewe-von-muenster',
+      bookTitle: 'Der Löwe von Münster (A2–B1)',
       title: 'Aktivitäten: Wortschatz, Sprechen & Schreiben',
       author: 'Der Löwe von Münster · Alıştırmalar',
       pageNumber: 'Sayfa 24',
@@ -1182,7 +1196,11 @@ Schreib’s auf — Ein paar Monate im Gefängnis, du hast viel Zeit Briefe zu s
 
   return {
     getDemoPages: function () {
-      return JSON.parse(JSON.stringify(BOOK_PAGES));
+      const mogPages =
+        window.LeseBooks && Array.isArray(window.LeseBooks.MOG_PAGES)
+          ? window.LeseBooks.MOG_PAGES
+          : [];
+      return JSON.parse(JSON.stringify([...mogPages, ...BOOK_PAGES]));
     }
   };
 })();

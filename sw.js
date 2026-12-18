@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lesekontext-v5';
+const CACHE_NAME = 'lesekontext-v6';
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,6 +14,12 @@ const APP_SHELL = [
   './data/cefr-levels.js',
   './data/lg/meta.js',
   './data/book-lexicon.js',
+  './data/lexicon-mann.js',
+  './data/books/mog-1.js',
+  './data/books/mog-2.js',
+  './data/books/mog-3.js',
+  './data/books/mog-4.js',
+  './data/books/mog-5.js',
   './js/local-dict.js',
   './js/demo-data.js',
   './js/storage.js',

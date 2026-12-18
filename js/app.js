@@ -25,6 +25,8 @@
     pages: Storage.loadPages(),
     vocab: Storage.loadVocab(),
     activePageId: null,
+    activeBookId: null,
+    lastPageByBook: {},
     activeTab: 'word', // 'word' | 'analysis' | 'vocab'
     activeSentenceId: null,
     activeSentenceText: '',
@@ -69,6 +71,28 @@
 
   function getActivePage() {
     return state.pages.find((p) => p.id === state.activePageId) || state.pages[0] || null;
+  }
+
+  function getBookGroups() {
+    const map = new Map();
+    state.pages.forEach((p) => {
+      const bId = p.bookId || 'custom';
+      const bTitle = p.bookTitle || (bId === 'custom' ? 'Kendi Sayfalarım' : p.author || 'Kitap');
+      if (!map.has(bId)) {
+        map.set(bId, { id: bId, title: bTitle, pages: [] });
+      }
+      map.get(bId).pages.push(p);
+    });
+    return Array.from(map.values());
+  }
+
+  function getVisiblePages() {
+    if (!state.activeBookId) {
+      const active = getActivePage();
+      if (active) state.activeBookId = active.bookId || 'custom';
+    }
+    const filtered = state.pages.filter((p) => (p.bookId || 'custom') === state.activeBookId);
+    return filtered.length ? filtered : state.pages;
   }
 
   /* ==================== TEMA & GÖRÜNÜM ==================== */
@@ -167,8 +191,10 @@
 
   /* ==================== SOL KİTAPLIK LİSTESİ ==================== */
   function renderSidebar() {
+    const tabsEl = $('bookTabs');
     const container = $('pageList');
     if (!state.pages.length) {
+      if (tabsEl) tabsEl.innerHTML = '';
       container.innerHTML = `
         <div class="empty-state" style="padding:24px 8px;">
           <div class="empty-state-icon">📚</div>
@@ -178,13 +204,39 @@
       return;
     }
 
+    const activePage = getActivePage();
+    if (!state.activeBookId && activePage) {
+      state.activeBookId = activePage.bookId || 'custom';
+    }
+
+    const groups = getBookGroups();
+    if (!groups.some((g) => g.id === state.activeBookId) && groups.length) {
+      state.activeBookId = groups[0].id;
+    }
+
+    if (tabsEl) {
+      tabsEl.innerHTML = groups
+        .map((g) => {
+          const isActive = g.id === state.activeBookId;
+          const ico = g.id === 'custom' ? '📝' : '📖';
+          return `
+            <button class="book-tab ${isActive ? 'active' : ''}" data-select-book="${escapeHtml(g.id)}" role="tab" aria-selected="${isActive ? 'true' : 'false'}">
+              <span class="book-tab-name">${ico} ${escapeHtml(g.title)}</span>
+              <span class="book-tab-count">${g.pages.length}</span>
+            </button>`;
+        })
+        .join('');
+    }
+
+    const visiblePages = getVisiblePages();
     const sourceIcons = { pdf: '📄', photo: '📷', text: '📝', demo: '✨' };
 
-    container.innerHTML = state.pages
+    container.innerHTML = visiblePages
       .map((p) => {
         const isActive = p.id === state.activePageId;
         const cefr = p.pageAnalysis && p.pageAnalysis.cefrLevel;
         const icon = sourceIcons[p.sourceType] || '📖';
+        const metaText = p.pageNumber || p.author || 'Almanca Sayfa';
         return `
           <div class="page-item ${isActive ? 'active' : ''}" data-open-page="${escapeHtml(p.id)}" role="button" tabindex="0">
             <div class="page-item-top">
@@ -195,7 +247,7 @@
               </div>
             </div>
             <div class="page-item-meta">
-              <span>${escapeHtml(p.author || p.pageNumber || 'Almanca Sayfa')}</span>
+              <span>${escapeHtml(metaText)}</span>
             </div>
           </div>`;
       })
@@ -215,6 +267,8 @@
     }
 
     state.activePageId = page.id;
+    state.activeBookId = page.bookId || 'custom';
+    state.lastPageByBook[state.activeBookId] = page.id;
     Storage.setActivePageId(page.id);
 
     $('bookTitle').textContent = page.title || 'İsimsiz Sayfa';
@@ -278,10 +332,11 @@
   }
 
   function updatePageNavUI() {
-    const total = state.pages.length;
-    const idx = state.pages.findIndex((p) => p.id === state.activePageId);
-    const current = idx >= 0 ? state.pages[idx] : null;
-    const labelNum = current && current.pageNumber ? current.pageNumber : `Sayfa ${idx + 1}`;
+    const list = getVisiblePages();
+    const total = list.length;
+    const idx = list.findIndex((p) => p.id === state.activePageId);
+    const current = idx >= 0 ? list[idx] : null;
+    const labelNum = current && current.pageNumber ? current.pageNumber : `Bölüm ${idx + 1}`;
     const shortText = total ? `${labelNum} · ${idx + 1}/${total}` : '0 / 0';
 
     const ind = $('pageIndicatorText');
@@ -298,11 +353,12 @@
   }
 
   function goToPageByIndex(newIdx) {
-    if (newIdx < 0 || newIdx >= state.pages.length) return;
+    const list = getVisiblePages();
+    if (newIdx < 0 || newIdx >= list.length) return;
     TTS.stop();
     syncTtsButtons(false);
     closeMobileInspector();
-    state.activePageId = state.pages[newIdx].id;
+    state.activePageId = list[newIdx].id;
     renderSidebar();
     renderReader();
     const sheet = $('bookSheet');
@@ -316,11 +372,12 @@
   }
 
   function goToPageByDelta(delta) {
-    const idx = state.pages.findIndex((p) => p.id === state.activePageId);
+    const list = getVisiblePages();
+    const idx = list.findIndex((p) => p.id === state.activePageId);
     if (idx === -1) return;
     const target = idx + delta;
-    if (target < 0 || target >= state.pages.length) {
-      showToast(delta < 0 ? 'İlk sayfadasın.' : 'Son sayfadasın.', 1400);
+    if (target < 0 || target >= list.length) {
+      showToast(delta < 0 ? 'Bu kitabın ilk bölümündesin.' : 'Bu kitabın son bölümündesin.', 1500);
       return;
     }
     goToPageByIndex(target);
@@ -1615,6 +1672,30 @@
       runCurrentPageAnalysis();
     };
 
+    // Kitap seçici sekmeleri (Çoklu Kitap Kütüphanesi)
+    if ($('bookTabs')) {
+      $('bookTabs').addEventListener('click', (e) => {
+        const tab = e.target.closest('[data-select-book]');
+        if (!tab) return;
+        const bId = tab.dataset.selectBook;
+        if (!bId) return;
+        state.activeBookId = bId;
+        const bookPages = state.pages.filter((p) => (p.bookId || 'custom') === bId);
+        if (bookPages.length) {
+          const remembered = state.lastPageByBook[bId];
+          const targetPage =
+            bookPages.find((p) => p.id === remembered) || bookPages[0];
+          TTS.stop();
+          syncTtsButtons(false);
+          state.activePageId = targetPage.id;
+          renderSidebar();
+          renderReader();
+          const stage = $('readerStage');
+          if (stage) stage.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    }
+
     // Kitaplık tıklama / silme
     $('pageList').addEventListener('click', (e) => {
       const delBtn = e.target.closest('[data-delete-page]');
@@ -1624,7 +1705,10 @@
         if (confirm('Bu sayfayı kitaplıktan silmek istediğine emin misin?')) {
           state.pages = Storage.deletePage(id);
           if (state.activePageId === id) {
-            state.activePageId = state.pages[0] ? state.pages[0].id : null;
+            const sameBook = state.pages.filter((p) => (p.bookId || 'custom') === state.activeBookId);
+            const fallback = sameBook[0] || state.pages[0] || null;
+            state.activePageId = fallback ? fallback.id : null;
+            state.activeBookId = fallback ? fallback.bookId || 'custom' : null;
           }
           renderSidebar();
           renderReader();
@@ -1635,11 +1719,13 @@
       const item = e.target.closest('[data-open-page]');
       if (item) {
         TTS.stop();
-        $('btnReadPage').textContent = '🔊 Sayfayı Dinle';
+        syncTtsButtons(false);
         state.activePageId = item.dataset.openPage;
         renderSidebar();
         renderReader();
         closeMobileOverlays();
+        const stage = $('readerStage');
+        if (stage) stage.scrollTo({ top: 0, behavior: 'smooth' });
       }
     });
 
@@ -1811,6 +1897,7 @@
       });
 
       state.pages = Storage.loadPages();
+      state.activeBookId = created.bookId || 'custom';
       state.activePageId = created.id;
       closeModalById('modalUpload');
       renderSidebar();

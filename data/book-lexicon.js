@@ -267,8 +267,19 @@ window.LeseBookLexicon = (function () {
     };
   }
 
+  function register(extraEntries) {
+    if (!extraEntries || typeof extraEntries !== 'object') return;
+    Object.keys(extraEntries).forEach((k) => {
+      const lower = String(k).trim().toLowerCase();
+      if (!ENTRIES[lower]) {
+        ENTRIES[lower] = extraEntries[k];
+      }
+    });
+  }
+
   return {
     lookup,
+    register,
     count: () => Object.keys(ENTRIES).length,
     keys: () => Object.keys(ENTRIES)
   };
