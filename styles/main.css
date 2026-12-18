@@ -507,6 +507,27 @@ body.fullscreen-reading .book-sheet {
   color: var(--accent-text);
 }
 
+.page-jump-bar {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-surface);
+}
+
+.page-jump-input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  outline: none;
+}
+
+.page-jump-input:focus {
+  border-color: var(--accent);
+}
+
 .page-list {
   flex: 1;
   overflow-y: auto;

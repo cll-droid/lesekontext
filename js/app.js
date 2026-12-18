@@ -27,6 +27,7 @@
     activePageId: null,
     activeBookId: null,
     lastPageByBook: {},
+    pageFilterQuery: '',
     activeTab: 'word', // 'word' | 'analysis' | 'vocab'
     activeSentenceId: null,
     activeSentenceText: '',
@@ -130,12 +131,13 @@
   function splitIntoSentences(paragraph) {
     const clean = paragraph.replace(/\s+/g, ' ').trim();
     if (!clean) return [];
-    // Yaygın Almanca kısaltmaları geçici koru
-    const protectedText = clean.replace(
-      /\b(z\.B|d\.h|u\.a|usw|bzw|ca|Dr|Prof|Nr|Hr|Fr|St|Mio|Mrd)\./g,
-      '$1__DOT__'
-    );
-    const rawParts = protectedText.match(/[^.!?]+[.!?]+(?:[»”"„'’)\]]*)?|[^.!?]+$/g) || [protectedText];
+    // Yaygın Almanca kısaltmaları, saat/ondalık sayıları ve sıra sayılarını geçici koru
+    const protectedText = clean
+      .replace(/\b(z\.B|d\.h|u\.a|usw|bzw|ca|Dr|Prof|Nr|Hr|Fr|St|Mio|Mrd)\./g, '$1__DOT__')
+      .replace(/(\d)\.(\d)/g, '$1__DOT__$2')
+      .replace(/(^|\s)(\d{1,2})\.(?=\s)/g, '$1$2__DOT__');
+    const rawParts =
+      protectedText.match(/[^.!?]+[.!?]+(?:[»“”"„'’)\]]*)?|[^.!?]+$/g) || [protectedText];
     return rawParts
       .map((s) => s.replace(/__DOT__/g, '.').trim())
       .filter(Boolean);
@@ -229,18 +231,47 @@
     }
 
     const visiblePages = getVisiblePages();
+    const jumpBar = $('pageJumpBar');
+    if (jumpBar) {
+      jumpBar.classList.toggle('hidden', visiblePages.length <= 15);
+    }
+
+    const q = (state.pageFilterQuery || '').trim().toLowerCase();
+    const filteredPages = q
+      ? visiblePages.filter((p) => {
+          const hay = `${p.pageNumber || ''} ${p.title || ''}`.toLowerCase();
+          return hay.includes(q);
+        })
+      : visiblePages;
+
     const sourceIcons = { pdf: '📄', photo: '📷', text: '📝', demo: '✨' };
 
-    container.innerHTML = visiblePages
+    if (!filteredPages.length) {
+      container.innerHTML = `
+        <div class="empty-state" style="padding:20px 8px;">
+          <p style="font-size:12.5px;">"${escapeHtml(state.pageFilterQuery)}" ile eşleşen sayfa bulunamadı.</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = filteredPages
       .map((p) => {
         const isActive = p.id === state.activePageId;
         const cefr = p.pageAnalysis && p.pageAnalysis.cefrLevel;
         const icon = sourceIcons[p.sourceType] || '📖';
-        const metaText = p.pageNumber || p.author || 'Almanca Sayfa';
+        const titleParts = (p.title || '').split(' · ');
+        const displayTitle =
+          titleParts.length >= 2 && titleParts[0] === p.pageNumber
+            ? titleParts[0]
+            : p.title;
+        const metaText =
+          titleParts.length >= 2 && titleParts[0] === p.pageNumber
+            ? titleParts.slice(1).join(' · ')
+            : p.pageNumber || p.author || 'Almanca Sayfa';
         return `
           <div class="page-item ${isActive ? 'active' : ''}" data-open-page="${escapeHtml(p.id)}" role="button" tabindex="0">
             <div class="page-item-top">
-              <span class="page-item-title">${icon} ${escapeHtml(p.title)}</span>
+              <span class="page-item-title">${icon} ${escapeHtml(displayTitle)}</span>
               <div style="display:flex; align-items:center; gap:4px;">
                 ${cefr ? `<span class="cefr-badge cefr-${escapeHtml(cefr)}">${escapeHtml(cefr)}</span>` : ''}
                 <button class="page-item-delete" data-delete-page="${escapeHtml(p.id)}" title="Sayfayı Sil">✕</button>
@@ -252,6 +283,15 @@
           </div>`;
       })
       .join('');
+  }
+
+  function scrollActivePageIntoSidebarView() {
+    requestAnimationFrame(() => {
+      const activeEl = document.querySelector('#pageList .page-item.active');
+      if (activeEl) {
+        activeEl.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+    });
   }
 
   /* ==================== ORTA KİTAP SAYFASI RENDER ==================== */
@@ -1410,6 +1450,7 @@
       $('sidebar').classList.add('mobile-open');
       syncBackdrop();
       setActiveMobileNav('library');
+      scrollActivePageIntoSidebarView();
       if (!wasOpen) pushOverlayState('sidebar');
     }
   }
@@ -1585,8 +1626,12 @@
     $('btnPrevPage').onclick = () => goToPageByDelta(-1);
     $('btnNextPage').onclick = () => goToPageByDelta(1);
     $('btnPagePicker').onclick = () => {
-      if (window.innerWidth <= 1080) openMobileSidebar();
-      else $('workspace').classList.remove('sidebar-collapsed');
+      if (window.innerWidth <= 1080) {
+        openMobileSidebar();
+      } else {
+        $('workspace').classList.remove('sidebar-collapsed');
+        scrollActivePageIntoSidebarView();
+      }
     };
 
     // İpucu çubuğunu gizle
@@ -1680,6 +1725,8 @@
         const bId = tab.dataset.selectBook;
         if (!bId) return;
         state.activeBookId = bId;
+        state.pageFilterQuery = '';
+        if ($('inputPageJump')) $('inputPageJump').value = '';
         const bookPages = state.pages.filter((p) => (p.bookId || 'custom') === bId);
         if (bookPages.length) {
           const remembered = state.lastPageByBook[bId];
@@ -1690,6 +1737,42 @@
           state.activePageId = targetPage.id;
           renderSidebar();
           renderReader();
+          const stage = $('readerStage');
+          if (stage) stage.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+    }
+
+    // Hızlı sayfa arama / Sayfaya Git (Enter ile doğrudan o sayfayı açar)
+    if ($('inputPageJump')) {
+      $('inputPageJump').oninput = (e) => {
+        state.pageFilterQuery = e.target.value;
+        renderSidebar();
+      };
+      $('inputPageJump').addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        const raw = e.target.value.trim();
+        if (!raw) return;
+        const visible = getVisiblePages();
+        const numMatch = raw.match(/^\d+$/);
+        let hit = null;
+        if (numMatch) {
+          const targetNum = 'sayfa ' + numMatch[0];
+          hit = visible.find((p) => (p.pageNumber || '').toLowerCase() === targetNum);
+        }
+        if (!hit) {
+          const q = raw.toLowerCase();
+          hit = visible.find((p) => `${p.pageNumber || ''} ${p.title || ''}`.toLowerCase().includes(q));
+        }
+        if (hit) {
+          TTS.stop();
+          syncTtsButtons(false);
+          state.activePageId = hit.id;
+          state.pageFilterQuery = '';
+          $('inputPageJump').value = '';
+          renderSidebar();
+          renderReader();
+          closeMobileOverlays();
           const stage = $('readerStage');
           if (stage) stage.scrollTo({ top: 0, behavior: 'smooth' });
         }

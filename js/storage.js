@@ -89,16 +89,40 @@ window.LeseStorage = (function () {
       }
     });
 
-    // Yeni eklenen yerleşik kitapları (örn. Der Mann ohne Gesicht) kullanıcı verilerini silmeden otomatik birleştir
+    // Eski 24 toplu bölümlü MOG sürümünden (mog-00..23) 134 tekil sayfaya (mog-p003..p136) otomatik geçiş
+    const hasLegacyMog = parsed.some((p) => /^mog-\d{2}$/.test(p.id || ''));
+    const freshMogPages = demos.filter((d) => d.bookId === 'mann-ohne-gesicht');
     const syncedBooks = new Set(safeParse(store.get(KEYS.SYNCED_BOOKS), []));
+
+    if (hasLegacyMog && freshMogPages.length > 0) {
+      const kept = parsed.filter((p) => !/^mog-\d{2}$/.test(p.id || ''));
+      const keptIds = new Set(kept.map((p) => p.id));
+      const toInsert = freshMogPages.filter((p) => !keptIds.has(p.id));
+      const migrated = [...toInsert, ...kept];
+      syncedBooks.add('mann-ohne-gesicht');
+      syncedBooks.add('mann-ohne-gesicht-pages');
+      kept.forEach((p) => {
+        if (p.bookId && p.bookId !== 'custom') syncedBooks.add(p.bookId);
+      });
+      store.set(KEYS.SYNCED_BOOKS, JSON.stringify(Array.from(syncedBooks)));
+      savePages(migrated);
+      if (freshMogPages[0] && freshMogPages[0].id) {
+        setActivePageId(freshMogPages[0].id);
+      }
+      return migrated;
+    }
+
+    // Yeni eklenen yerleşik kitapları (örn. Der Mann ohne Gesicht) kullanıcı verilerini silmeden otomatik birleştir
     const existingIds = new Set(parsed.map((p) => p.id));
     const newBuiltinPages = [];
     const newlySyncedBookIds = new Set();
 
     demos.forEach((d) => {
       const bId = d.bookId || 'builtin';
-      if (!syncedBooks.has(bId) && !existingIds.has(d.id)) {
+      const syncKey = bId === 'mann-ohne-gesicht' ? 'mann-ohne-gesicht-pages' : bId;
+      if (!syncedBooks.has(syncKey) && !existingIds.has(d.id)) {
         newBuiltinPages.push(d);
+        newlySyncedBookIds.add(syncKey);
         newlySyncedBookIds.add(bId);
       }
     });
