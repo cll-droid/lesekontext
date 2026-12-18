@@ -7,7 +7,8 @@ window.LeseStorage = (function () {
     VOCAB: 'lesekontext_vocab_v1',
     SETTINGS: 'lesekontext_settings_v1',
     ACTIVE_PAGE: 'lesekontext_active_page_v2',
-    SYNCED_BOOKS: 'lesekontext_synced_books_v1'
+    SYNCED_BOOKS: 'lesekontext_synced_books_v1',
+    EX_PROGRESS: 'lesekontext_ex_progress_v1'
   };
 
   const DEFAULT_SETTINGS = {
@@ -82,6 +83,18 @@ window.LeseStorage = (function () {
           p.bookTitle = ref.bookTitle;
           dirty = true;
         }
+        if (ref.pageType && p.pageType !== ref.pageType) {
+          p.pageType = ref.pageType;
+          dirty = true;
+        }
+        // Abschlusstest (Sayfa 136) güncellenmişse başlık ve özetini yenile
+        if (p.id === 'mog-p136' && ref.title && p.title !== ref.title) {
+          p.title = ref.title;
+          p.pageNumber = ref.pageNumber;
+          p.rawText = ref.rawText;
+          p.pageAnalysis = ref.pageAnalysis;
+          dirty = true;
+        }
       } else if (!p.bookId) {
         p.bookId = 'custom';
         p.bookTitle = 'Kendi Sayfalarım';
@@ -141,6 +154,14 @@ window.LeseStorage = (function () {
         setActivePageId(newBuiltinPages[0].id);
       }
       return merged;
+    }
+
+    // Eksik yeni tekil etkileşimli test sayfaları (örn. mog-p137) varsa mevcut kitap sonuna ekle
+    const p137Ref = demoById.get('mog-p137');
+    if (p137Ref && !parsed.some((p) => p.id === 'mog-p137') && parsed.some((p) => p.id === 'mog-p136')) {
+      const idx136 = parsed.findIndex((p) => p.id === 'mog-p136');
+      parsed.splice(idx136 + 1, 0, p137Ref);
+      dirty = true;
     }
 
     if (dirty) {
@@ -392,6 +413,17 @@ window.LeseStorage = (function () {
     }
   }
 
+  function loadExerciseProgress() {
+    return safeParse(store.get(KEYS.EX_PROGRESS), {});
+  }
+
+  function saveExerciseProgress(exId, data) {
+    const all = loadExerciseProgress();
+    all[exId] = Object.assign({}, all[exId] || {}, data, { updatedAt: Date.now() });
+    store.set(KEYS.EX_PROGRESS, JSON.stringify(all));
+    return all;
+  }
+
   return {
     DEFAULT_SETTINGS,
     loadSettings,
@@ -408,6 +440,8 @@ window.LeseStorage = (function () {
     removeVocab,
     updateVocabMastery,
     isWordSaved,
+    loadExerciseProgress,
+    saveExerciseProgress,
     buildAnkiTsv,
     buildVocabCsv,
     exportAllBackup,

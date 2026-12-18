@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lesekontext-v7';
+const CACHE_NAME = 'lesekontext-v8';
 const APP_SHELL = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const APP_SHELL = [
   './data/books/mog-3.js',
   './data/books/mog-4.js',
   './data/books/mog-5.js',
+  './data/exercises.js',
   './js/local-dict.js',
   './js/demo-data.js',
   './js/storage.js',

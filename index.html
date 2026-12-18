@@ -111,6 +111,11 @@
         </div>
       </div>
       <div id="bookTabs" class="book-tabs" role="tablist" aria-label="Kitaplar"></div>
+      <div id="pageTypeFilters" class="page-type-filters" role="group" aria-label="Sayfa Türü Filtresi">
+        <button class="ptype-pill active" data-ptype="all">Tümü</button>
+        <button class="ptype-pill" data-ptype="story">📖 Hikâye</button>
+        <button class="ptype-pill" data-ptype="exercise">✏️ Alıştırmalar</button>
+      </div>
       <div id="pageJumpBar" class="page-jump-bar hidden">
         <input id="inputPageJump" type="search" class="page-jump-input" placeholder="Sayfa no (örn. 15) veya bölüm ara..." />
       </div>
@@ -146,6 +151,9 @@
         </div>
 
         <div id="bookContent" class="book-content"></div>
+
+        <!-- ETKİLEŞİMLİ ALIŞTIRMA & SORU KARTLARI (HİKÂYEDEN AYRI) -->
+        <section id="exerciseSection" class="exercise-section hidden" aria-label="Etkileşimli Alıştırmalar"></section>
 
         <!-- SAYFA GEÇİŞ ÇUBUĞU (KİTAP OKUYUCU TARZI) -->
         <nav class="page-turn-bar" aria-label="Sayfa Geçişi">
@@ -492,6 +500,7 @@
   <script defer src="./data/books/mog-3.js"></script>
   <script defer src="./data/books/mog-4.js"></script>
   <script defer src="./data/books/mog-5.js"></script>
+  <script defer src="./data/exercises.js"></script>
 
   <script defer src="./js/local-dict.js"></script>
   <script defer src="./js/demo-data.js"></script>

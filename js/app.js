@@ -28,6 +28,9 @@
     activeBookId: null,
     lastPageByBook: {},
     pageFilterQuery: '',
+    pageTypeFilter: 'all', // 'all' | 'story' | 'exercise'
+    exProgress: Storage.loadExerciseProgress ? Storage.loadExerciseProgress() : {},
+    lastFocusedExInput: null,
     activeTab: 'word', // 'word' | 'analysis' | 'vocab'
     activeSentenceId: null,
     activeSentenceText: '',
@@ -94,6 +97,18 @@
     }
     const filtered = state.pages.filter((p) => (p.bookId || 'custom') === state.activeBookId);
     return filtered.length ? filtered : state.pages;
+  }
+
+  function getPageExercises(page) {
+    if (!page || !window.LeseExercises) return [];
+    const list = window.LeseExercises[page.id];
+    return Array.isArray(list) ? list : [];
+  }
+
+  function isPageExercisesSolved(page) {
+    const exs = getPageExercises(page);
+    if (!exs.length) return false;
+    return exs.every((ex) => state.exProgress[ex.id] && state.exProgress[ex.id].done);
   }
 
   /* ==================== TEMA & GÖRÜNÜM ==================== */
@@ -236,20 +251,38 @@
       jumpBar.classList.toggle('hidden', visiblePages.length <= 15);
     }
 
+    // Sayfa türü filtresi (Tümü / Hikâye / Alıştırmalar)
+    const ptypeFilterEl = $('pageTypeFilters');
+    if (ptypeFilterEl) {
+      ptypeFilterEl.querySelectorAll('[data-ptype]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.ptype === state.pageTypeFilter);
+      });
+    }
+
+    const typeFiltered = visiblePages.filter((p) => {
+      if (state.pageTypeFilter === 'story') return p.pageType !== 'exercise';
+      if (state.pageTypeFilter === 'exercise') {
+        return p.pageType === 'exercise' || getPageExercises(p).length > 0;
+      }
+      return true;
+    });
+
     const q = (state.pageFilterQuery || '').trim().toLowerCase();
     const filteredPages = q
-      ? visiblePages.filter((p) => {
-          const hay = `${p.pageNumber || ''} ${p.title || ''}`.toLowerCase();
+      ? typeFiltered.filter((p) => {
+          const exs = getPageExercises(p);
+          const exNames = exs.map((e) => e.title || '').join(' ');
+          const hay = `${p.pageNumber || ''} ${p.title || ''} ${exNames}`.toLowerCase();
           return hay.includes(q);
         })
-      : visiblePages;
+      : typeFiltered;
 
     const sourceIcons = { pdf: '📄', photo: '📷', text: '📝', demo: '✨' };
 
     if (!filteredPages.length) {
       container.innerHTML = `
         <div class="empty-state" style="padding:20px 8px;">
-          <p style="font-size:12.5px;">"${escapeHtml(state.pageFilterQuery)}" ile eşleşen sayfa bulunamadı.</p>
+          <p style="font-size:12.5px;">Bu filtreyle eşleşen sayfa bulunamadı.</p>
         </div>`;
       return;
     }
@@ -258,7 +291,10 @@
       .map((p) => {
         const isActive = p.id === state.activePageId;
         const cefr = p.pageAnalysis && p.pageAnalysis.cefrLevel;
-        const icon = sourceIcons[p.sourceType] || '📖';
+        const isExOnly = p.pageType === 'exercise';
+        const exs = getPageExercises(p);
+        const solved = isPageExercisesSolved(p);
+        const icon = isExOnly ? '✏️' : sourceIcons[p.sourceType] || '📖';
         const titleParts = (p.title || '').split(' · ');
         const displayTitle =
           titleParts.length >= 2 && titleParts[0] === p.pageNumber
@@ -268,11 +304,17 @@
           titleParts.length >= 2 && titleParts[0] === p.pageNumber
             ? titleParts.slice(1).join(' · ')
             : p.pageNumber || p.author || 'Almanca Sayfa';
+        const exTag = exs.length
+          ? `<span class="ex-badge ${solved ? 'is-done' : ''}" title="${escapeHtml(exs.map((e) => e.title).join(' · '))}">${
+              solved ? '✓' : '✏️'
+            } ${isExOnly ? 'Test' : 'Üb.' + (exs[0].number || '')}</span>`
+          : '';
         return `
           <div class="page-item ${isActive ? 'active' : ''}" data-open-page="${escapeHtml(p.id)}" role="button" tabindex="0">
             <div class="page-item-top">
               <span class="page-item-title">${icon} ${escapeHtml(displayTitle)}</span>
               <div style="display:flex; align-items:center; gap:4px;">
+                ${exTag}
                 ${cefr ? `<span class="cefr-badge cefr-${escapeHtml(cefr)}">${escapeHtml(cefr)}</span>` : ''}
                 <button class="page-item-delete" data-delete-page="${escapeHtml(p.id)}" title="Sayfayı Sil">✕</button>
               </div>
@@ -318,9 +360,22 @@
       : '<span>Almanca Okuma Sayfası</span>';
 
     const cefr = page.pageAnalysis && page.pageAnalysis.cefrLevel;
-    $('bookCefrContainer').innerHTML = cefr
-      ? `<span class="cefr-badge cefr-${escapeHtml(cefr)}" style="font-size:13px; padding:5px 11px;">CEFR ${escapeHtml(cefr)}</span>`
-      : `<span class="meta-chip">Analiz bekliyor</span>`;
+    const pageExercises = getPageExercises(page);
+    const isExerciseOnly = page.pageType === 'exercise' && pageExercises.length > 0;
+    const exJumpHtml =
+      !isExerciseOnly && pageExercises.length
+        ? `<button class="ex-jump-pill" data-scroll-exercises="1" title="Bu sayfanın etkileşimli alıştırmasına atla">✏️ Übung ${escapeHtml(
+            pageExercises.map((e) => e.number).filter(Boolean).join(' & ') || ''
+          )}</button>`
+        : isExerciseOnly
+        ? `<span class="ex-jump-pill" style="cursor:default;">✏️ Etkileşimli Sayfa</span>`
+        : '';
+
+    $('bookCefrContainer').innerHTML =
+      exJumpHtml +
+      (cefr
+        ? `<span class="cefr-badge cefr-${escapeHtml(cefr)}" style="font-size:13px; padding:5px 11px;">CEFR ${escapeHtml(cefr)}</span>`
+        : `<span class="meta-chip">Analiz bekliyor</span>`);
 
     const paragraphs = (page.rawText || '')
       .split(/\n\s*\n/)
@@ -333,42 +388,274 @@
     let sentenceCounter = 0;
     let totalWords = 0;
 
-    const html = paragraphs
-      .map((para) => {
-        const sentences = splitIntoSentences(para);
-        const sentHtml = sentences
-          .map((sentence) => {
-            const sId = 's-' + sentenceCounter++;
-            state.sentencesMap[sId] = { id: sId, text: sentence, paragraphText: para };
-            state.orderedSentences.push({ id: sId, text: sentence });
+    if (isExerciseOnly) {
+      // Tamamen alıştırma/test sayfalarında düz metin duvarı yerine temiz özet + etkileşimli soru kartları göster
+      $('bookContent').innerHTML = '';
+      $('bookContent').classList.add('hidden');
+    } else {
+      $('bookContent').classList.remove('hidden');
+      const html = paragraphs
+        .map((para) => {
+          const sentences = splitIntoSentences(para);
+          const sentHtml = sentences
+            .map((sentence) => {
+              const sId = 's-' + sentenceCounter++;
+              state.sentencesMap[sId] = { id: sId, text: sentence, paragraphText: para };
+              state.orderedSentences.push({ id: sId, text: sentence });
 
-            const tokens = tokenizeSentence(sentence);
-            const inner = tokens
-              .map((tok, tIdx) => {
-                if (tok.type !== 'word') return escapeHtml(tok.text);
-                totalWords++;
-                const lower = tok.text.toLowerCase();
-                const classes = ['word-token'];
-                if (savedSet.has(lower)) classes.push('is-saved');
-                if (keyVocabSet.has(lower)) classes.push('is-key-vocab');
-                if (sepPartSet.has(lower)) classes.push('is-separable-hint');
-                if (idiomWordSet.has(lower)) classes.push('is-idiom-hint');
-                return `<span class="${classes.join(' ')}" data-word="${escapeHtml(tok.text)}" data-sid="${sId}" data-tid="${sId}-w${tIdx}">${escapeHtml(tok.text)}</span>`;
-              })
-              .join('');
+              const tokens = tokenizeSentence(sentence);
+              const inner = tokens
+                .map((tok, tIdx) => {
+                  if (tok.type !== 'word') return escapeHtml(tok.text);
+                  totalWords++;
+                  const lower = tok.text.toLowerCase();
+                  const classes = ['word-token'];
+                  if (savedSet.has(lower)) classes.push('is-saved');
+                  if (keyVocabSet.has(lower)) classes.push('is-key-vocab');
+                  if (sepPartSet.has(lower)) classes.push('is-separable-hint');
+                  if (idiomWordSet.has(lower)) classes.push('is-idiom-hint');
+                  return `<span class="${classes.join(' ')}" data-word="${escapeHtml(tok.text)}" data-sid="${sId}" data-tid="${sId}-w${tIdx}">${escapeHtml(tok.text)}</span>`;
+                })
+                .join('');
 
-            return `<span class="sentence-span" data-sentence-id="${sId}">${inner}</span>`;
-          })
-          .join(' ');
-        return `<p class="book-paragraph">${sentHtml}</p>`;
-      })
-      .join('');
+              return `<span class="sentence-span" data-sentence-id="${sId}">${inner}</span>`;
+            })
+            .join(' ');
+          return `<p class="book-paragraph">${sentHtml}</p>`;
+        })
+        .join('');
 
-    $('bookContent').innerHTML = html;
-    $('wordCountBadge').textContent = `${totalWords} kelime · ${sentenceCounter} cümle`;
+      $('bookContent').innerHTML = html;
+    }
+
+    renderExerciseSection(page, pageExercises, isExerciseOnly, savedSet);
+
+    $('wordCountBadge').textContent = isExerciseOnly
+      ? `${pageExercises.length} etkileşimli alıştırma · ${pageExercises.reduce((a, b) => a + (b.items ? b.items.length : 0), 0)} soru`
+      : `${totalWords} kelime · ${sentenceCounter} cümle${pageExercises.length ? ' · ✏️ ' + pageExercises.length + ' alıştırma' : ''}`;
 
     updatePageNavUI();
     renderAnalysisTab();
+  }
+
+  function tokenizeExerciseText(text, sid, savedSet) {
+    state.sentencesMap[sid] = { id: sid, text: text, paragraphText: text };
+    const tokens = tokenizeSentence(text);
+    const inner = tokens
+      .map((tok, tIdx) => {
+        if (tok.type !== 'word') return escapeHtml(tok.text);
+        const lower = tok.text.toLowerCase();
+        const cls = savedSet.has(lower) ? 'word-token is-saved' : 'word-token';
+        return `<span class="${cls}" data-word="${escapeHtml(tok.text)}" data-sid="${sid}" data-tid="${sid}-w${tIdx}">${escapeHtml(tok.text)}</span>`;
+      })
+      .join('');
+    return `<span class="sentence-span" data-sentence-id="${sid}">${inner}</span>`;
+  }
+
+  function normalizeGermanAnswer(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/[„“”"»«'’.,!?;:()]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function checkAnswerMatch(userVal, officialAnswer) {
+    const u = normalizeGermanAnswer(userVal);
+    if (!u) return false;
+    const accepted = String(officialAnswer || '')
+      .split(/\s*\/\s*/)
+      .map((part) => normalizeGermanAnswer(part))
+      .filter(Boolean);
+    return accepted.some((acc) => acc === u || (acc.length > 6 && u === acc));
+  }
+
+  function renderExerciseSection(page, exercises, isExerciseOnly, savedSet) {
+    const sec = $('exerciseSection');
+    if (!sec) return;
+    if (!exercises || !exercises.length) {
+      sec.classList.add('hidden');
+      sec.innerHTML = '';
+      return;
+    }
+
+    sec.classList.remove('hidden');
+    sec.classList.toggle('is-standalone', isExerciseOnly);
+
+    const bannerHtml = !isExerciseOnly
+      ? `<div class="ex-section-banner">
+           <span>✏️ Bu Sayfanın Etkileşimli Alıştırması (Hikâyeden Ayrı)</span>
+           <span style="font-size:11.5px; opacity:0.8;">Kelimelere dokunup anlam bakabilirsin</span>
+         </div>`
+      : '';
+
+    const cardsHtml = exercises
+      .map((ex, exIdx) => {
+        const prog = state.exProgress[ex.id] || {};
+        const totalItems = (ex.items || []).length;
+        const solvedCount = Number(prog.correctCount || 0);
+        const isDone = Boolean(prog.done);
+
+        let scoreLabel = '';
+        if (ex.type === 'choice' || ex.type === 'input') {
+          scoreLabel = prog.checked || Object.keys(prog.choices || {}).length
+            ? `${solvedCount} / ${totalItems} Doğru`
+            : `${totalItems} Soru`;
+        } else {
+          scoreLabel = isDone ? '✓ Tamamlandı' : `${totalItems} Madde`;
+        }
+
+        const wordBankHtml =
+          Array.isArray(ex.wordBank) && ex.wordBank.length
+            ? `<div class="ex-word-bank">
+                 <div class="ex-bank-label">Kelime Havuzu (tıkla → boşluğa yerleştir):</div>
+                 ${ex.wordBank
+                   .map(
+                     (w) =>
+                       `<button type="button" class="ex-bank-chip" data-ex-bank-word="${escapeHtml(w)}" data-ex-id="${escapeHtml(ex.id)}">${escapeHtml(w)}</button>`
+                   )
+                   .join('')}
+               </div>`
+            : '';
+
+        let bodyHtml = '';
+        if (ex.type === 'choice') {
+          const chosenMap = prog.choices || {};
+          bodyHtml = `<div class="ex-items-list">${(ex.items || [])
+            .map((it, iIdx) => {
+              const sid = `ex-${exIdx}-${iIdx}`;
+              const chosen = chosenMap[iIdx];
+              const hasChosen = chosen !== undefined && chosen !== null;
+              const optsHtml = (it.options || [])
+                .map((opt, oIdx) => {
+                  let cls = 'ex-opt-btn';
+                  if (hasChosen) {
+                    if (oIdx === it.correctIndex) cls += ' is-correct';
+                    else if (oIdx === chosen) cls += ' is-wrong';
+                  }
+                  const prefix = hasChosen
+                    ? oIdx === it.correctIndex
+                      ? '✅ '
+                      : oIdx === chosen
+                      ? '❌ '
+                      : ''
+                    : '';
+                  return `<button type="button" class="${cls}" data-ex-choice="${oIdx}" data-ex-id="${escapeHtml(ex.id)}" data-item-idx="${iIdx}">${prefix}${escapeHtml(opt)}</button>`;
+                })
+                .join('');
+              const feedbackHtml = hasChosen
+                ? `<div class="ex-answer-box">
+                     <strong>${chosen === it.correctIndex ? '✓ Doğru!' : 'Doğru cevap:'}</strong> ${escapeHtml(it.answer || '')}
+                     ${it.hintTr ? `<div class="ex-hint-tr">💡 ${escapeHtml(it.hintTr)}</div>` : ''}
+                   </div>`
+                : '';
+              return `
+                <div class="ex-item">
+                  <div class="ex-item-head">
+                    <span class="ex-item-num">${escapeHtml(it.num || String(iIdx + 1))}</span>
+                    <div class="ex-item-prompt">${tokenizeExerciseText(it.prompt || '', sid, savedSet)}</div>
+                  </div>
+                  <div class="ex-options">${optsHtml}</div>
+                  ${feedbackHtml}
+                </div>`;
+            })
+            .join('')}</div>`;
+        } else if (ex.type === 'input') {
+          const vals = prog.inputs || {};
+          const checked = Boolean(prog.checked);
+          bodyHtml = `<div class="ex-items-list">${(ex.items || [])
+            .map((it, iIdx) => {
+              const sid = `ex-${exIdx}-${iIdx}`;
+              const val = vals[iIdx] || '';
+              let inpCls = 'ex-input';
+              if (checked && val.trim()) {
+                inpCls += checkAnswerMatch(val, it.answer) ? ' is-correct' : ' is-wrong';
+              }
+              return `
+                <div class="ex-item">
+                  <div class="ex-item-head">
+                    <span class="ex-item-num">${escapeHtml(it.num || String(iIdx + 1))}</span>
+                    <div class="ex-item-prompt">${tokenizeExerciseText(it.prompt || '', sid, savedSet)}</div>
+                  </div>
+                  <div class="ex-input-row">
+                    <input type="text" class="${inpCls}" data-ex-input="${iIdx}" data-ex-id="${escapeHtml(ex.id)}" value="${escapeHtml(val)}" placeholder="Almanca cevabını yaz..." autocomplete="off" />
+                    <button type="button" class="btn btn-sm btn-secondary" data-ex-toggle-item="${iIdx}" data-ex-id="${escapeHtml(ex.id)}" title="Resmi cevabı göster">👁 Cevap</button>
+                  </div>
+                  <div class="ex-answer-box hidden" id="ans-${escapeHtml(ex.id)}-${iIdx}">
+                    <strong>Lösung:</strong> ${escapeHtml(it.answer || '')}
+                  </div>
+                </div>`;
+            })
+            .join('')}</div>`;
+        } else {
+          // 'study' type (in-story marking / open-ended speaking-writing)
+          const hasRichPrompts = (ex.items || []).some((it) => it.prompt && !/^Madde \d+$/.test(it.prompt) && it.prompt !== 'Resmi Çözüm Anahtarı (Lösung)');
+          if (hasRichPrompts) {
+            bodyHtml = `<div class="ex-items-list">${(ex.items || [])
+              .map((it, iIdx) => {
+                const sid = `ex-${exIdx}-${iIdx}`;
+                return `
+                  <div class="ex-item">
+                    <div class="ex-item-head">
+                      <span class="ex-item-num">${escapeHtml(it.num || String(iIdx + 1))}</span>
+                      <div class="ex-item-prompt">${tokenizeExerciseText(it.prompt || '', sid, savedSet)}</div>
+                    </div>
+                    <div class="ex-answer-box hidden" id="ans-${escapeHtml(ex.id)}-${iIdx}">
+                      <strong>Örnek / Çözüm:</strong> ${escapeHtml(it.answer || '')}
+                    </div>
+                  </div>`;
+              })
+              .join('')}</div>`;
+          } else {
+            bodyHtml = `
+              <div class="ex-study-solutions hidden" id="study-sol-${escapeHtml(ex.id)}">
+                <div style="font-size:11.5px; font-weight:800; color:var(--text-muted); margin-bottom:2px;">RESMİ ÇÖZÜM ANAHTARI (LÖSUNG)</div>
+                ${(ex.items || [])
+                  .map(
+                    (it) =>
+                      `<div class="ex-study-row"><span class="ex-study-key">${escapeHtml(it.num)}.</span><span>${escapeHtml(it.answer || '')}</span></div>`
+                  )
+                  .join('')}
+              </div>`;
+          }
+        }
+
+        const actionsHtml =
+          ex.type === 'input'
+            ? `<div class="ex-actions">
+                 <button type="button" class="btn btn-sm btn-primary" data-ex-check="${escapeHtml(ex.id)}">✓ Kontrol Et</button>
+                 <button type="button" class="btn btn-sm btn-secondary" data-ex-toggle-all="${escapeHtml(ex.id)}">👁 Tüm Çözümleri Göster</button>
+                 ${ex.solutionNote ? `<span class="ex-note-pill hidden" id="note-${escapeHtml(ex.id)}">🔑 ${escapeHtml(ex.solutionNote)}</span>` : ''}
+               </div>`
+            : ex.type === 'study'
+            ? `<div class="ex-actions">
+                 <button type="button" class="btn btn-sm btn-secondary" data-ex-toggle-all="${escapeHtml(ex.id)}">👁 Resmi Çözümü Göster (Lösung)</button>
+                 <button type="button" class="btn btn-sm ${isDone ? 'btn-secondary' : 'btn-primary'}" data-ex-mark-done="${escapeHtml(ex.id)}">${
+                   isDone ? '✓ Tamamlandı' : '✓ Tamamladım'
+                 }</button>
+                 ${ex.solutionNote ? `<span class="ex-note-pill hidden" id="note-${escapeHtml(ex.id)}">🔑 ${escapeHtml(ex.solutionNote)}</span>` : ''}
+               </div>`
+            : `<div class="ex-actions">
+                 <button type="button" class="btn btn-sm btn-secondary" data-ex-reset="${escapeHtml(ex.id)}">↻ Soruları Sıfırla</button>
+               </div>`;
+
+        return `
+          <div class="ex-card ${isDone ? 'is-solved' : ''}" data-ex-card="${escapeHtml(ex.id)}">
+            <div class="ex-card-header">
+              <div style="min-width:0; flex:1;">
+                <h3 class="ex-title">✏️ ${escapeHtml(ex.title)}</h3>
+                ${ex.instructionTr ? `<p class="ex-instr-tr">${escapeHtml(ex.instructionTr)}</p>` : ''}
+              </div>
+              <span class="ex-score-pill ${isDone ? 'perfect' : ''}">${escapeHtml(scoreLabel)}</span>
+            </div>
+            ${wordBankHtml}
+            ${bodyHtml}
+            ${actionsHtml}
+          </div>`;
+      })
+      .join('');
+
+    sec.innerHTML = bannerHtml + cardsHtml;
   }
 
   function updatePageNavUI() {
@@ -1726,6 +2013,7 @@
         if (!bId) return;
         state.activeBookId = bId;
         state.pageFilterQuery = '';
+        state.pageTypeFilter = 'all';
         if ($('inputPageJump')) $('inputPageJump').value = '';
         const bookPages = state.pages.filter((p) => (p.bookId || 'custom') === bId);
         if (bookPages.length) {
@@ -1819,6 +2107,174 @@
         handleWordClick(token);
       }
     });
+
+    // Başlıktaki "✏️ Übung N" rozetine tıklayınca alıştırmaya yumuşak kaydır
+    $('bookCefrContainer').addEventListener('click', (e) => {
+      if (e.target.closest('[data-scroll-exercises]')) {
+        const sec = $('exerciseSection');
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+
+    // Kitaplık sayfa türü filtresi (Tümü / Hikâye / Alıştırmalar)
+    if ($('pageTypeFilters')) {
+      $('pageTypeFilters').addEventListener('click', (e) => {
+        const pill = e.target.closest('[data-ptype]');
+        if (!pill) return;
+        state.pageTypeFilter = pill.dataset.ptype || 'all';
+        renderSidebar();
+      });
+    }
+
+    // Etkileşimli Alıştırmalar olayları (Event Delegation)
+    if ($('exerciseSection')) {
+      $('exerciseSection').addEventListener('focusin', (e) => {
+        if (e.target && e.target.matches('[data-ex-input]')) {
+          state.lastFocusedExInput = e.target;
+        }
+      });
+
+      $('exerciseSection').addEventListener('click', (e) => {
+        // 1. Alıştırma metni içindeki herhangi bir Almanca kelimeye dokunma -> Sözlük aç!
+        const token = e.target.closest('.word-token');
+        if (token) {
+          handleWordClick(token);
+          return;
+        }
+
+        const page = getActivePage();
+        const pageExercises = getPageExercises(page);
+
+        // 2. Çoktan seçmeli (a/b/c) seçeneğe tıklama
+        const optBtn = e.target.closest('[data-ex-choice]');
+        if (optBtn) {
+          const exId = optBtn.dataset.exId;
+          const itemIdx = parseInt(optBtn.dataset.itemIdx, 10);
+          const optIdx = parseInt(optBtn.dataset.exChoice, 10);
+          const ex = pageExercises.find((x) => x.id === exId);
+          if (!ex) return;
+          const prev = state.exProgress[exId] || {};
+          const choices = Object.assign({}, prev.choices || {}, { [itemIdx]: optIdx });
+          let correctCount = 0;
+          (ex.items || []).forEach((it, idx) => {
+            if (choices[idx] === it.correctIndex) correctCount++;
+          });
+          const done = Object.keys(choices).length >= (ex.items || []).length && correctCount === (ex.items || []).length;
+          state.exProgress = Storage.saveExerciseProgress(exId, { choices, correctCount, done });
+          const { savedSet } = buildPageHighlightSets(page);
+          renderExerciseSection(page, pageExercises, page.pageType === 'exercise', savedSet);
+          renderSidebar();
+          return;
+        }
+
+        // 3. Kelime havuzu chip'ine tıklama -> aktif veya ilk boş input'a doldur
+        const bankChip = e.target.closest('[data-ex-bank-word]');
+        if (bankChip) {
+          const exId = bankChip.dataset.exId;
+          const word = bankChip.dataset.exBankWord;
+          const card = $('exerciseSection').querySelector(`[data-ex-card="${exId}"]`);
+          if (!card) return;
+          let targetInp =
+            state.lastFocusedExInput && card.contains(state.lastFocusedExInput)
+              ? state.lastFocusedExInput
+              : Array.from(card.querySelectorAll('[data-ex-input]')).find((el) => !el.value.trim()) ||
+                card.querySelector('[data-ex-input]');
+          if (targetInp) {
+            targetInp.value = word;
+            targetInp.focus();
+            state.lastFocusedExInput = targetInp;
+          }
+          return;
+        }
+
+        // 4. Tek soru için "👁 Cevap" aç/kapat
+        const itemToggle = e.target.closest('[data-ex-toggle-item]');
+        if (itemToggle) {
+          const box = document.getElementById(`ans-${itemToggle.dataset.exId}-${itemToggle.dataset.exToggleItem}`);
+          if (box) box.classList.toggle('hidden');
+          return;
+        }
+
+        // 5. Tüm çözümleri göster / gizle
+        const allToggle = e.target.closest('[data-ex-toggle-all]');
+        if (allToggle) {
+          const exId = allToggle.dataset.exToggleAll;
+          const card = $('exerciseSection').querySelector(`[data-ex-card="${exId}"]`);
+          if (!card) return;
+          const studyBox = document.getElementById(`study-sol-${exId}`);
+          const noteEl = document.getElementById(`note-${exId}`);
+          if (studyBox) {
+            const nowHidden = studyBox.classList.toggle('hidden');
+            if (noteEl) noteEl.classList.toggle('hidden', nowHidden);
+            allToggle.textContent = nowHidden ? '👁 Resmi Çözümü Göster (Lösung)' : '🙈 Çözümü Gizle';
+          } else {
+            const boxes = Array.from(card.querySelectorAll('.ex-answer-box'));
+            const anyHidden = boxes.some((b) => b.classList.contains('hidden'));
+            boxes.forEach((b) => b.classList.toggle('hidden', !anyHidden));
+            if (noteEl) noteEl.classList.toggle('hidden', !anyHidden);
+            allToggle.textContent = anyHidden ? '🙈 Çözümleri Gizle' : '👁 Tüm Çözümleri Göster';
+          }
+          return;
+        }
+
+        // 6. Input alıştırmasını "✓ Kontrol Et"
+        const checkBtn = e.target.closest('[data-ex-check]');
+        if (checkBtn) {
+          const exId = checkBtn.dataset.exCheck;
+          const ex = pageExercises.find((x) => x.id === exId);
+          const card = $('exerciseSection').querySelector(`[data-ex-card="${exId}"]`);
+          if (!ex || !card) return;
+          const inputs = {};
+          let correctCount = 0;
+          card.querySelectorAll('[data-ex-input]').forEach((el) => {
+            const idx = parseInt(el.dataset.exInput, 10);
+            const val = el.value || '';
+            inputs[idx] = val;
+            if (checkAnswerMatch(val, ex.items[idx] && ex.items[idx].answer)) {
+              correctCount++;
+            }
+          });
+          const total = (ex.items || []).length;
+          const done = total > 0 && correctCount === total;
+          state.exProgress = Storage.saveExerciseProgress(exId, {
+            inputs,
+            checked: true,
+            correctCount,
+            done
+          });
+          const { savedSet } = buildPageHighlightSets(page);
+          renderExerciseSection(page, pageExercises, page.pageType === 'exercise', savedSet);
+          renderSidebar();
+          showToast(`${correctCount} / ${total} doğru! Eksikler için 👁 Cevap butonuna bakabilirsin.`, 2600);
+          return;
+        }
+
+        // 7. Study alıştırmasını "✓ Tamamladım"
+        const doneBtn = e.target.closest('[data-ex-mark-done]');
+        if (doneBtn) {
+          const exId = doneBtn.dataset.exMarkDone;
+          const prev = state.exProgress[exId] || {};
+          const nextDone = !prev.done;
+          state.exProgress = Storage.saveExerciseProgress(exId, { done: nextDone });
+          const { savedSet } = buildPageHighlightSets(page);
+          renderExerciseSection(page, pageExercises, page.pageType === 'exercise', savedSet);
+          renderSidebar();
+          showToast(nextDone ? '✅ Alıştırma tamamlandı olarak işaretlendi!' : 'İşaret kaldırıldı.', 1800);
+          return;
+        }
+
+        // 8. Çoktan seçmeli sıfırla
+        const resetBtn = e.target.closest('[data-ex-reset]');
+        if (resetBtn) {
+          const exId = resetBtn.dataset.exReset;
+          state.exProgress = Storage.saveExerciseProgress(exId, { choices: {}, correctCount: 0, done: false });
+          const { savedSet } = buildPageHighlightSets(page);
+          renderExerciseSection(page, pageExercises, page.pageType === 'exercise', savedSet);
+          renderSidebar();
+          showToast('Sorular sıfırlandı, yeniden deneyebilirsin!', 1800);
+        }
+      });
+    }
 
     // Inspector sekmeleri
     document.querySelectorAll('.inspector-tab').forEach((btn) => {

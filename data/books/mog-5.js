@@ -1,5 +1,5 @@
 /**
- * LeseKontext — Der Mann ohne Gesicht (B1) · Sayfa 111–144 (ENDE & Lösungen) (26 tekil sayfa)
+ * LeseKontext — Der Mann ohne Gesicht (B1) · Sayfa 111–137 (ENDE & Etkileşimli Abschlusstest · 27 tekil sayfa)
  */
 (function () {
   window.LeseBooks = window.LeseBooks || {};
@@ -1568,42 +1568,25 @@
     "id": "mog-p136",
     "bookId": "mann-ohne-gesicht",
     "bookTitle": "Der Mann ohne Gesicht (B1)",
-    "title": "Sayfa 136–144 · Abschlusstest & Lösungen",
-    "author": "Marc Hillefeld · Der Mann ohne Gesicht",
-    "pageNumber": "Sayfa 136–144",
+    "pageType": "exercise",
+    "title": "Sayfa 136 · Abschlusstest (Übung 1–3)",
+    "author": "Dr. Ingrid Schleicher · Abschlusstest",
+    "pageNumber": "Sayfa 136",
     "sourceType": "pdf",
     "createdAt": 1765900000000,
     "updatedAt": 1765900000000,
-    "rawText": "Abschlusstest (B1 Genel Tekrar Testi)\n\nÜbung 1: Verbinden Sie die Sätze mit der Konjunktion!\n1. Paul wurde Kommissar, als er zwanzig Jahre alt war.\n2. Er verliebte sich in Eva, nachdem sie den Fall gelöst hatten.\n3. Erwin wollte Agathe sofort anrufen, denn er liebte sie sehr.\n\nÜbung 2: Modalverben (Präsens · Präteritum · Perfekt)\n1. darf · durfte · hat gedurft\n2. kann · konnte · habe gekonnt\n3. wollen · wollten · haben gewollt\n4. müsst · musstet · habt gemusst\n\nÜbung 3: Substantive im richtigen Fall\n1. Specht hatte seinen Kollegen Erwin in Verdacht.\n2. Eva holte Tränengas aus ihrer großen roten Tasche.\n3. Salvatore bedrohte sie mit einer kleinen Pistole.\n\nÜbung 4: Vom Passiv ins Aktiv\n1. Specht hat Huber angerufen. (Passiv: Huber wurde von Specht angerufen.)\n2. Specht hat den Täter verhaftet. (Passiv: Der Täter ist von Specht verhaftet worden.)\n3. Die Polizei untersucht die Diebstähle. (Passiv: Die Diebstähle werden von der Polizei untersucht.)\n\nÜbung 5: Futur I\n1. Eva und Paul werden zusammen nach München zurückfahren.\n2. Wir werden unser Deutsch auch mit dem nächsten Lernkrimi üben.\n3. In dem Krimi werden Sie Eva und Paul wiedertreffen.\n\nÜbung 6: Reflexivpronomen\n1. Paul wollte wissen: „Wieso könnt ihr euch das Hotel leisten?“\n2. Mit dem Krimi langweilen Sie sich nicht beim Lernen.\n3. Ich kann mich nicht erinnern.\n\nÜbung 7: Zusammengesetzte Wörter (Komposita)\n1. der Safe + die Tür = die Safetür\n2. das Dach + der Boden = der Dachboden\n3. das Haar + die Bürste = die Haarbürste",
+    "rawText": "Abschlusstest (Sayfa 136): Bağlaçlar (als, nachdem, denn), Modal Fiil Zaman Çekimleri (Präsens · Präteritum · Perfekt) ve İsim Halleri (Kasus: Akkusativ / Dativ).",
     "pageAnalysis": {
       "cefrLevel": "B1",
-      "cefrScore": 55,
-      "difficultySummary": "Kitabın sonundaki B1 Genel Tekrar Testi ve doğru çözümleri: bağlaçlar (als, nachdem, denn), Modal fiillerin 3 zamanı, Kasus, Aktiv/Passiv dönüşümü, Futur I, dönüşlü zamirler ve bileşik isimler.",
-      "summaryTr": "Der Mann ohne Gesicht kitabının 136–137. sayfalardaki bitirme testi, 144. sayfadaki resmî çözümleriyle birleştirilerek kolay çalışma sayfası haline getirilmiştir.",
+      "cefrScore": 58,
+      "difficultySummary": "Kitabın sonundaki B1 bitirme testi (1. bölüm): yan cümle bağlaçları, modal fiil zamanları ve Akkusativ/Dativ tamlamalarını ölçer.",
+      "summaryTr": "Abschlusstest Sayfa 136: Übung 1 (Bağlaçlar), Übung 2 (Modal fiiller), Übung 3 (Kasus çekimleri). Tüm sorular etkileşimli ve resmi Lösungen anahtarlıdır.",
       "grammarFeatures": [
-        "Bağlaçlar (als, nachdem, denn)",
-        "Modal Fiil Zamanları (dürfen, können, wollen, müssen)",
-        "Passiv → Aktiv Dönüşümü & Futur I",
-        "Komposita (Son Kelime Artikel Kuralı: die Safetür, der Dachboden, die Haarbürste)"
+        "Bağlaçlar: als / nachdem (fiil sonda) vs. denn (düz sıra)",
+        "Modalverben: dürfen, können, wollen, müssen (3 temel zaman)",
+        "Kasus: Akkusativ (seinen Kollegen) & Dativ (aus ihrer großen roten Tasche, mit einer kleinen Pistole)"
       ],
-      "separableVerbs": [
-        {
-          "verbInfinitive": "zurückfahren",
-          "parts": [
-            "zurückfahren"
-          ],
-          "meaningTr": "geri dönmek (araçla)",
-          "sentenceSnippet": "werden zusammen nach München zurückfahren"
-        },
-        {
-          "verbInfinitive": "wiedertreffen",
-          "parts": [
-            "wiedertreffen"
-          ],
-          "meaningTr": "tekrar karşılaşmak",
-          "sentenceSnippet": "werden Sie Eva und Paul wiedertreffen"
-        }
-      ],
+      "separableVerbs": [],
       "idioms": [],
       "keyVocabulary": [
         {
@@ -1611,7 +1594,14 @@
           "lemma": "Abschlusstest",
           "article": "der",
           "cefr": "B1",
-          "meaningTr": "bitirme testi"
+          "meaningTr": "bitirme testi, final sınavı"
+        },
+        {
+          "word": "Konjunktion",
+          "lemma": "Konjunktion",
+          "article": "die",
+          "cefr": "B1",
+          "meaningTr": "bağlaç"
         },
         {
           "word": "Verdacht",
@@ -1619,13 +1609,58 @@
           "article": "der",
           "cefr": "B2",
           "meaningTr": "şüphe (in Verdacht haben)"
+        }
+      ]
+    },
+    "wordCache": {},
+    "sentenceCache": {}
+  },
+  {
+    "id": "mog-p137",
+    "bookId": "mann-ohne-gesicht",
+    "bookTitle": "Der Mann ohne Gesicht (B1)",
+    "pageType": "exercise",
+    "title": "Sayfa 137 · Abschlusstest (Übung 4–7)",
+    "author": "Dr. Ingrid Schleicher · Abschlusstest",
+    "pageNumber": "Sayfa 137",
+    "sourceType": "pdf",
+    "createdAt": 1765900001000,
+    "updatedAt": 1765900001000,
+    "rawText": "Abschlusstest (Sayfa 137): Passiv → Aktiv dönüşümü, Futur I (werden + Infinitiv), Dönüşlü Zamirler (Reflexivpronomen) ve Bileşik İsimler (Komposita).",
+    "pageAnalysis": {
+      "cefrLevel": "B1",
+      "cefrScore": 60,
+      "difficultySummary": "Kitabın sonundaki B1 bitirme testi (2. bölüm): çatı dönüşümü (Passiv → Aktiv), Futur I, dönüşlü zamirler ve bileşik isimlerin artikellerini ölçer.",
+      "summaryTr": "Abschlusstest Sayfa 137: Übung 4 (Aktiv/Passiv), Übung 5 (Futur I), Übung 6 (Reflexivpronomen), Übung 7 (Komposita & Artikel).",
+      "grammarFeatures": [
+        "Passiv → Aktiv dönüşümü (von Specht → Specht özne olur)",
+        "Futur I: werden + Infinitiv (ayrılabilen fiiller sonda birleşir: zurückfahren, wiedertreffen)",
+        "Reflexivpronomen: sich leisten (Dativ: euch), sich langweilen (sich), sich erinnern (mich)",
+        "Komposita: Son kelimenin artikeli belirleyicidir (die Safetür, der Dachboden, die Haarbürste)"
+      ],
+      "separableVerbs": [],
+      "idioms": [],
+      "keyVocabulary": [
+        {
+          "word": "Reflexivpronomen",
+          "lemma": "Reflexivpronomen",
+          "article": "das",
+          "cefr": "B1",
+          "meaningTr": "dönüşlü zamir"
         },
         {
-          "word": "Dachboden",
-          "lemma": "Dachboden",
-          "article": "der",
+          "word": "zusammengesetzte",
+          "lemma": "zusammengesetzt",
+          "article": null,
           "cefr": "B1",
-          "meaningTr": "çatı katı, tavan arası"
+          "meaningTr": "bileşik, birleştirilmiş"
+        },
+        {
+          "word": "Haarbürste",
+          "lemma": "Haarbürste",
+          "article": "die",
+          "cefr": "A2",
+          "meaningTr": "saç fırçası"
         }
       ]
     },
