@@ -273,7 +273,64 @@
     $('bookContent').innerHTML = html;
     $('wordCountBadge').textContent = `${totalWords} kelime · ${sentenceCounter} cümle`;
 
+    updatePageNavUI();
     renderAnalysisTab();
+  }
+
+  function updatePageNavUI() {
+    const total = state.pages.length;
+    const idx = state.pages.findIndex((p) => p.id === state.activePageId);
+    const current = idx >= 0 ? state.pages[idx] : null;
+    const labelNum = current && current.pageNumber ? current.pageNumber : `Sayfa ${idx + 1}`;
+    const shortText = total ? `${labelNum} · ${idx + 1}/${total}` : '0 / 0';
+
+    const ind = $('pageIndicatorText');
+    if (ind) ind.textContent = shortText;
+    const fsLbl = $('fsPageLabel');
+    if (fsLbl) fsLbl.textContent = shortText;
+
+    const disablePrev = idx <= 0;
+    const disableNext = idx < 0 || idx >= total - 1;
+    if ($('btnPrevPage')) $('btnPrevPage').disabled = disablePrev;
+    if ($('btnNextPage')) $('btnNextPage').disabled = disableNext;
+    if ($('btnFsPrev')) $('btnFsPrev').disabled = disablePrev;
+    if ($('btnFsNext')) $('btnFsNext').disabled = disableNext;
+  }
+
+  function goToPageByIndex(newIdx) {
+    if (newIdx < 0 || newIdx >= state.pages.length) return;
+    TTS.stop();
+    syncTtsButtons(false);
+    closeMobileInspector();
+    state.activePageId = state.pages[newIdx].id;
+    renderSidebar();
+    renderReader();
+    const sheet = $('bookSheet');
+    if (sheet) {
+      sheet.classList.remove('page-turn-anim');
+      void sheet.offsetWidth;
+      sheet.classList.add('page-turn-anim');
+    }
+    const stage = $('readerStage');
+    if (stage) stage.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function goToPageByDelta(delta) {
+    const idx = state.pages.findIndex((p) => p.id === state.activePageId);
+    if (idx === -1) return;
+    const target = idx + delta;
+    if (target < 0 || target >= state.pages.length) {
+      showToast(delta < 0 ? 'İlk sayfadasın.' : 'Son sayfadasın.', 1400);
+      return;
+    }
+    goToPageByIndex(target);
+  }
+
+  function syncTtsButtons(isPlaying) {
+    const b1 = $('btnReadPage');
+    if (b1) b1.textContent = isPlaying ? '⏹ Durdur' : '🔊 Dinle';
+    const b2 = $('btnFsSpeak');
+    if (b2) b2.textContent = isPlaying ? '⏹' : '🔊';
   }
 
   /* ==================== KELİMEYE TIKLAMA & BAĞLAMSAL ANALİZ ==================== */
@@ -1056,7 +1113,7 @@
     state.flashDeck = deck.slice();
     state.flashIndex = 0;
     renderCurrentFlashcard();
-    $('modalFlashcards').classList.remove('hidden');
+    openModalById('modalFlashcards');
   }
 
   function renderCurrentFlashcard() {
@@ -1091,7 +1148,7 @@
       state.flashIndex++;
       renderCurrentFlashcard();
     } else {
-      $('modalFlashcards').classList.add('hidden');
+      closeModalById('modalFlashcards');
       showToast('🎉 Tüm kartları tamamladın!');
     }
   }
@@ -1106,7 +1163,7 @@
     state.photoPrepared = null;
     PDF.resetPdf();
     setUploadSource('pdf');
-    $('modalUpload').classList.remove('hidden');
+    openModalById('modalUpload');
   }
 
   function setUploadSource(src) {
@@ -1196,10 +1253,64 @@
     $('setUserLevel').value = s.userLevel || 'B1';
     $('setTtsRate').value = s.ttsRate || 0.9;
     $('ttsRateVal').textContent = (s.ttsRate || 0.9) + 'x';
-    $('modalSettings').classList.remove('hidden');
+    openModalById('modalSettings');
   }
 
-  /* ==================== NAVİGASYON & MOBİL ==================== */
+  /* ==================== NAVİGASYON, GERİ TUŞU & TAM EKRAN ==================== */
+  const uiOverlayStack = [];
+  let ignorePopCount = 0;
+
+  function pushOverlayState(tag) {
+    if (uiOverlayStack[uiOverlayStack.length - 1] === tag) return;
+    uiOverlayStack.push(tag);
+    try {
+      history.pushState({ lkOverlay: tag }, '');
+    } catch {}
+  }
+
+  function popOverlayState(tag) {
+    const idx = uiOverlayStack.lastIndexOf(tag);
+    if (idx === -1) return;
+    uiOverlayStack.splice(idx, 1);
+    if (idx === uiOverlayStack.length) {
+      ignorePopCount++;
+      try {
+        history.back();
+      } catch {
+        ignorePopCount = Math.max(0, ignorePopCount - 1);
+      }
+    }
+  }
+
+  function syncBackdrop() {
+    const inspectorOpen = $('inspector').classList.contains('mobile-open');
+    const sidebarOpen = $('sidebar').classList.contains('mobile-open');
+    const toolsOpen = !$('readerToolsDrawer').classList.contains('hidden');
+    const needBackdrop = inspectorOpen || sidebarOpen || (toolsOpen && window.innerWidth <= 1080);
+    $('mobileBackdrop').classList.toggle('hidden', !needBackdrop);
+  }
+
+  function setActiveMobileNav(view) {
+    document.querySelectorAll('[data-mobile-view]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mobileView === view);
+    });
+  }
+
+  function openModalById(id) {
+    closeToolsDrawer();
+    const el = $(id);
+    if (!el || !el.classList.contains('hidden')) return;
+    el.classList.remove('hidden');
+    pushOverlayState('modal:' + id);
+  }
+
+  function closeModalById(id, fromPopstate = false) {
+    const el = $(id);
+    if (!el || el.classList.contains('hidden')) return;
+    el.classList.add('hidden');
+    if (!fromPopstate) popOverlayState('modal:' + id);
+  }
+
   function switchInspectorTab(tab) {
     state.activeTab = tab;
     document.querySelectorAll('.inspector-tab').forEach((b) => {
@@ -1211,15 +1322,170 @@
   }
 
   function openMobileInspector() {
-    if (window.innerWidth <= 1080) {
-      $('inspector').classList.add('mobile-open');
+    const isFullscreen = document.body.classList.contains('fullscreen-reading');
+    const hint = $('readerHint');
+    if (hint) hint.classList.add('hidden');
+    if (window.innerWidth <= 1080 || isFullscreen) {
+      closeToolsDrawer();
       $('sidebar').classList.remove('mobile-open');
+      const wasOpen = $('inspector').classList.contains('mobile-open');
+      $('inspector').classList.add('mobile-open');
+      syncBackdrop();
+      if (!wasOpen) pushOverlayState('inspector');
     }
   }
 
-  function closeMobileOverlays() {
+  function closeMobileInspector(fromPopstate = false) {
+    const wasOpen = $('inspector').classList.contains('mobile-open');
+    if (!wasOpen) return;
     $('inspector').classList.remove('mobile-open');
+    clearReaderSelections();
+    syncBackdrop();
+    setActiveMobileNav('reader');
+    if (!fromPopstate) popOverlayState('inspector');
+  }
+
+  function openMobileSidebar() {
+    if (window.innerWidth <= 1080) {
+      closeToolsDrawer();
+      $('inspector').classList.remove('mobile-open');
+      const wasOpen = $('sidebar').classList.contains('mobile-open');
+      $('sidebar').classList.add('mobile-open');
+      syncBackdrop();
+      setActiveMobileNav('library');
+      if (!wasOpen) pushOverlayState('sidebar');
+    }
+  }
+
+  function closeMobileSidebar(fromPopstate = false) {
+    const wasOpen = $('sidebar').classList.contains('mobile-open');
+    if (!wasOpen) return;
     $('sidebar').classList.remove('mobile-open');
+    syncBackdrop();
+    setActiveMobileNav('reader');
+    if (!fromPopstate) popOverlayState('sidebar');
+  }
+
+  function toggleToolsDrawer() {
+    const drawer = $('readerToolsDrawer');
+    if (drawer.classList.contains('hidden')) {
+      drawer.classList.remove('hidden');
+      syncBackdrop();
+      pushOverlayState('tools');
+    } else {
+      closeToolsDrawer();
+    }
+  }
+
+  function closeToolsDrawer(fromPopstate = false) {
+    const drawer = $('readerToolsDrawer');
+    if (!drawer || drawer.classList.contains('hidden')) return;
+    drawer.classList.add('hidden');
+    syncBackdrop();
+    if (!fromPopstate) popOverlayState('tools');
+  }
+
+  function closeMobileOverlays() {
+    closeToolsDrawer();
+    closeMobileInspector();
+    closeMobileSidebar();
+  }
+
+  function enterFullscreenReading() {
+    closeToolsDrawer();
+    closeMobileSidebar();
+    closeMobileInspector();
+    if (document.body.classList.contains('fullscreen-reading')) return;
+    document.body.classList.add('fullscreen-reading');
+    $('fsFloatingBar').classList.remove('hidden');
+    pushOverlayState('fullscreen');
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+
+  function exitFullscreenReading(fromPopstate = false) {
+    if (!document.body.classList.contains('fullscreen-reading')) return;
+    document.body.classList.remove('fullscreen-reading');
+    $('fsFloatingBar').classList.add('hidden');
+    if ($('inspector').classList.contains('mobile-open')) {
+      $('inspector').classList.remove('mobile-open');
+      syncBackdrop();
+    }
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+    if (!fromPopstate) popOverlayState('fullscreen');
+  }
+
+  function setupBackButtonHandler() {
+    window.addEventListener('popstate', () => {
+      if (ignorePopCount > 0) {
+        ignorePopCount--;
+        return;
+      }
+      const top = uiOverlayStack.pop();
+      if (!top) return;
+      if (top.startsWith('modal:')) {
+        closeModalById(top.slice(6), true);
+      } else if (top === 'tools') {
+        closeToolsDrawer(true);
+      } else if (top === 'inspector') {
+        closeMobileInspector(true);
+      } else if (top === 'sidebar') {
+        closeMobileSidebar(true);
+      } else if (top === 'fullscreen') {
+        exitFullscreenReading(true);
+      }
+    });
+  }
+
+  function setupSwipeNavigation() {
+    const stage = $('readerStage');
+    if (!stage) return;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+
+    stage.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        startTime = Date.now();
+      },
+      { passive: true }
+    );
+
+    stage.addEventListener(
+      'touchend',
+      (e) => {
+        if (!startTime || e.changedTouches.length !== 1) return;
+        const dt = Date.now() - startTime;
+        startTime = 0;
+        if (dt > 650) return;
+
+        // Açık panel veya modal varken sayfa çevirme
+        const anyModal = document.querySelector('.modal-backdrop:not(.hidden)');
+        if (
+          anyModal ||
+          $('inspector').classList.contains('mobile-open') ||
+          $('sidebar').classList.contains('mobile-open') ||
+          !$('readerToolsDrawer').classList.contains('hidden')
+        ) {
+          return;
+        }
+
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) > 72 && Math.abs(dx) > Math.abs(dy) * 1.9) {
+          if (dx < 0) goToPageByDelta(1); // sola kaydır → sonraki sayfa
+          else goToPageByDelta(-1); // sağa kaydır → önceki sayfa
+        }
+      },
+      { passive: true }
+    );
   }
 
   /* ==================== OLAY BAĞLANTILARI ==================== */
@@ -1227,12 +1493,49 @@
     // Sidebar toggle
     $('btnToggleSidebar').onclick = () => {
       if (window.innerWidth <= 1080) {
-        $('sidebar').classList.toggle('mobile-open');
-        $('inspector').classList.remove('mobile-open');
+        if ($('sidebar').classList.contains('mobile-open')) closeMobileSidebar();
+        else openMobileSidebar();
       } else {
         $('workspace').classList.toggle('sidebar-collapsed');
       }
     };
+
+    if ($('btnCloseSidebar')) $('btnCloseSidebar').onclick = () => closeMobileSidebar();
+    if ($('btnCloseInspector')) $('btnCloseInspector').onclick = () => closeMobileInspector();
+    if ($('mobileBackdrop')) {
+      $('mobileBackdrop').onclick = () => {
+        if (!$('readerToolsDrawer').classList.contains('hidden')) closeToolsDrawer();
+        if ($('inspector').classList.contains('mobile-open')) closeMobileInspector();
+        if ($('sidebar').classList.contains('mobile-open')) closeMobileSidebar();
+      };
+    }
+
+    // Okuma Araçları (Aa) çekmecesi
+    $('btnToggleReaderTools').onclick = toggleToolsDrawer;
+    if ($('btnCloseTools')) $('btnCloseTools').onclick = () => closeToolsDrawer();
+
+    // Tam Ekran Okuma Modu
+    $('btnFullscreen').onclick = () => {
+      if (document.body.classList.contains('fullscreen-reading')) exitFullscreenReading();
+      else enterFullscreenReading();
+    };
+    $('btnFsExit').onclick = () => exitFullscreenReading();
+    $('btnFsPrev').onclick = () => goToPageByDelta(-1);
+    $('btnFsNext').onclick = () => goToPageByDelta(1);
+    $('btnFsSpeak').onclick = () => $('btnReadPage').click();
+
+    // Sayfa geçiş butonları & sayfa seçici
+    $('btnPrevPage').onclick = () => goToPageByDelta(-1);
+    $('btnNextPage').onclick = () => goToPageByDelta(1);
+    $('btnPagePicker').onclick = () => {
+      if (window.innerWidth <= 1080) openMobileSidebar();
+      else $('workspace').classList.remove('sidebar-collapsed');
+    };
+
+    // İpucu çubuğunu gizle
+    if ($('btnDismissHint')) {
+      $('btnDismissHint').onclick = () => $('readerHint').classList.add('hidden');
+    }
 
     // Yeni sayfa butonları
     $('btnNewPage').onclick = openUploadModal;
@@ -1284,10 +1587,10 @@
       if (TTS.isSpeaking()) {
         TTS.stop();
         document.querySelectorAll('.sentence-span.tts-speaking').forEach((el) => el.classList.remove('tts-speaking'));
-        $('btnReadPage').textContent = '🔊 Sayfayı Dinle';
+        syncTtsButtons(false);
         return;
       }
-      $('btnReadPage').textContent = '⏹ Durdur';
+      syncTtsButtons(true);
       TTS.speakSentences(
         state.orderedSentences,
         state.settings.ttsRate,
@@ -1301,13 +1604,16 @@
         },
         () => {
           document.querySelectorAll('.sentence-span.tts-speaking').forEach((el) => el.classList.remove('tts-speaking'));
-          $('btnReadPage').textContent = '🔊 Sayfayı Dinle';
+          syncTtsButtons(false);
         }
       );
     };
 
     // Sayfa Seviye Analizi
-    $('btnRunPageAnalysis').onclick = runCurrentPageAnalysis;
+    $('btnRunPageAnalysis').onclick = () => {
+      closeToolsDrawer();
+      runCurrentPageAnalysis();
+    };
 
     // Kitaplık tıklama / silme
     $('pageList').addEventListener('click', (e) => {
@@ -1506,7 +1812,7 @@
 
       state.pages = Storage.loadPages();
       state.activePageId = created.id;
-      $('modalUpload').classList.add('hidden');
+      closeModalById('modalUpload');
       renderSidebar();
       renderReader();
       showToast(
@@ -1558,7 +1864,7 @@
         ttsRate: parseFloat($('setTtsRate').value) || 0.9
       });
       applyVisualSettings();
-      $('modalSettings').classList.add('hidden');
+      closeModalById('modalSettings');
       showToast('Ayarlar kaydedildi.');
     };
 
@@ -1583,7 +1889,7 @@
           renderSidebar();
           renderReader();
           renderVocabTab();
-          $('modalSettings').classList.add('hidden');
+          closeModalById('modalSettings');
           showToast('Yedek başarıyla geri yüklendi!');
         } catch (err) {
           showToast('Yedek yüklenemedi: ' + err.message, 4500);
@@ -1594,11 +1900,11 @@
 
     // Modal kapatma
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
-      btn.onclick = () => $(btn.dataset.closeModal).classList.add('hidden');
+      btn.onclick = () => closeModalById(btn.dataset.closeModal);
     });
     document.querySelectorAll('.modal-backdrop').forEach((bg) => {
       bg.addEventListener('click', (e) => {
-        if (e.target === bg) bg.classList.add('hidden');
+        if (e.target === bg) closeModalById(bg.id);
       });
     });
 
@@ -1606,10 +1912,9 @@
     document.querySelectorAll('[data-mobile-view]').forEach((btn) => {
       btn.onclick = () => {
         const view = btn.dataset.mobileView;
-        document.querySelectorAll('[data-mobile-view]').forEach((b) => b.classList.toggle('active', b === btn));
+        setActiveMobileNav(view);
         if (view === 'library') {
-          $('sidebar').classList.add('mobile-open');
-          $('inspector').classList.remove('mobile-open');
+          openMobileSidebar();
         } else if (view === 'reader') {
           closeMobileOverlays();
         } else if (view === 'analysis') {
@@ -1622,13 +1927,26 @@
       };
     });
 
-    // Escape tuşu
+    // Klavye kısayolları (Escape + Sol/Sağ oklarla sayfa geçişi)
     document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'Escape') {
-        document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
-        closeMobileOverlays();
+        const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
+        if (openModal) closeModalById(openModal.id);
+        else if (!$('readerToolsDrawer').classList.contains('hidden')) closeToolsDrawer();
+        else if ($('inspector').classList.contains('mobile-open')) closeMobileInspector();
+        else if ($('sidebar').classList.contains('mobile-open')) closeMobileSidebar();
+        else if (document.body.classList.contains('fullscreen-reading')) exitFullscreenReading();
+      } else if (e.key === 'ArrowRight') {
+        goToPageByDelta(1);
+      } else if (e.key === 'ArrowLeft') {
+        goToPageByDelta(-1);
       }
     });
+
+    setupBackButtonHandler();
+    setupSwipeNavigation();
   }
 
   /* ==================== BAŞLATMA ==================== */

@@ -27,19 +27,25 @@
       </button>
       <div class="brand">
         <img src="./assets/icon.svg" alt="LeseKontext" class="brand-icon" />
-        <span>LeseKontext</span>
+        <span class="brand-name">LeseKontext</span>
         <span class="brand-badge hide-mobile">DE → TR</span>
       </div>
     </div>
 
     <div class="topbar-right">
-      <button id="btnInstallPwa" class="btn btn-secondary hidden" title="Telefona Uygulama Olarak Yükle">
+      <button id="btnInstallPwa" class="btn btn-sm btn-secondary hidden" title="Telefona Uygulama Olarak Yükle">
         <span>📲</span>
-        <span>Yükle</span>
+        <span class="hide-xs">Yükle</span>
       </button>
-      <button id="btnNewPage" class="btn btn-primary">
+      <button id="btnToggleReaderTools" class="btn btn-sm btn-secondary" title="Görünüm, Ses ve Analiz Araçları" aria-label="Okuma Araçları">
+        <span>Aa</span>
+      </button>
+      <button id="btnFullscreen" class="btn btn-icon" title="Tam Ekran Okuma Modu" aria-label="Tam Ekran Okuma Modu">
+        ⛶
+      </button>
+      <button id="btnNewPage" class="btn btn-sm btn-primary" title="Yeni Sayfa, PDF veya Fotoğraf Ekle">
         <span>＋</span>
-        <span>Sayfa / PDF / Fotoğraf</span>
+        <span class="hide-mobile">Sayfa / PDF / Fotoğraf</span>
       </button>
       <button id="btnApiStatus" class="api-pill hide-mobile" title="Yapay Zeka API Ayarları">
         <span class="api-dot"></span>
@@ -51,13 +57,58 @@
     </div>
   </header>
 
+  <!-- KOMPAKT AÇILIR OKUMA ARAÇLARI ÇEKMECESİ (Aa) -->
+  <div id="readerToolsDrawer" class="tools-drawer hidden" role="region" aria-label="Okuma Araçları">
+    <div class="tools-drawer-inner">
+      <div class="tools-row">
+        <div class="theme-pills" role="group" aria-label="Okuma Teması">
+          <button class="theme-pill active" data-theme-set="paper">Kağıt</button>
+          <button class="theme-pill" data-theme-set="light">Aydınlık</button>
+          <button class="theme-pill" data-theme-set="dark">Gece</button>
+        </div>
+        <div class="tools-group">
+          <button id="btnFontDec" class="btn btn-sm btn-secondary" title="Yazıyı Küçült">A−</button>
+          <button id="btnFontInc" class="btn btn-sm btn-secondary" title="Yazıyı Büyüt">A＋</button>
+          <button id="btnFontToggle" class="btn btn-sm btn-secondary" title="Serif / Sans Geçişi">Serif</button>
+        </div>
+      </div>
+      <div class="tools-row">
+        <button id="btnToggleHighlights" class="btn btn-sm btn-secondary" title="Seviye & Ayrılabilen Fiil İşaretleri">
+          ✦ Vurgular
+        </button>
+        <button id="btnReadPage" class="btn btn-sm btn-secondary" title="Sayfayı Almanca Sesli Dinle">
+          🔊 Dinle
+        </button>
+        <button id="btnRunPageAnalysis" class="btn btn-sm btn-primary" title="Sayfanın CEFR seviye ve yapı analizini çalıştır">
+          📊 Analiz Et
+        </button>
+        <button id="btnCloseTools" class="btn btn-sm btn-ghost" title="Kapat">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBİL YARI SAYDAM ARKA PLAN (DIŞARI TIKLAYINCA PANELİ KAPATIR) -->
+  <div id="mobileBackdrop" class="mobile-backdrop hidden"></div>
+
+  <!-- TAM EKRAN OKUMA YÜZEN ÜST/ALT KONTROLLERİ -->
+  <div id="fsFloatingBar" class="fs-floating-bar hidden">
+    <button id="btnFsPrev" class="fs-btn" title="Önceki Sayfa">‹</button>
+    <span id="fsPageLabel" class="fs-label">Sayfa 17 · 1/7</span>
+    <button id="btnFsNext" class="fs-btn" title="Sonraki Sayfa">›</button>
+    <button id="btnFsSpeak" class="fs-btn" title="Sayfayı Sesli Dinle">🔊</button>
+    <button id="btnFsExit" class="fs-btn fs-exit" title="Tam Ekrandan Çık">✕ Çık</button>
+  </div>
+
   <!-- MAIN 3-COLUMN WORKSPACE -->
   <div id="workspace" class="workspace">
     <!-- LEFT SIDEBAR: KİTAPLIK -->
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
         <span class="sidebar-title">Kitaplık & Sayfalar</span>
-        <button id="btnSidebarAdd" class="btn btn-sm btn-secondary">＋ Ekle</button>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button id="btnSidebarAdd" class="btn btn-sm btn-secondary">＋ Ekle</button>
+          <button id="btnCloseSidebar" class="btn btn-icon mobile-only" title="Kapat" aria-label="Kitaplığı Kapat">✕</button>
+        </div>
       </div>
       <div id="pageList" class="page-list"></div>
       <div class="sidebar-footer">
@@ -75,47 +126,38 @@
 
     <!-- CENTER: KİTAP OKUYUCU -->
     <main id="readerStage" class="reader-stage show-saved show-highlights">
-      <!-- Okuyucu Araç Çubuğu -->
-      <div class="reader-toolbar">
-        <div class="reader-controls">
-          <div class="theme-pills" role="group" aria-label="Okuma Teması">
-            <button class="theme-pill active" data-theme-set="paper">Kağıt</button>
-            <button class="theme-pill" data-theme-set="light">Aydınlık</button>
-            <button class="theme-pill" data-theme-set="dark">Gece</button>
-          </div>
-          <button id="btnFontDec" class="btn btn-sm btn-secondary" title="Yazıyı Küçült">A−</button>
-          <button id="btnFontInc" class="btn btn-sm btn-secondary" title="Yazıyı Büyüt">A＋</button>
-          <button id="btnFontToggle" class="btn btn-sm btn-secondary" title="Serif / Sans Geçişi">Serif</button>
-        </div>
-
-        <div class="reader-controls">
-          <button id="btnToggleHighlights" class="btn btn-sm btn-secondary" title="Seviye & Ayrılabilen Fiil İşaretleri">
-            ✦ Vurgular
-          </button>
-          <button id="btnReadPage" class="btn btn-sm btn-secondary" title="Sayfayı Almanca Sesli Dinle">
-            🔊 Sayfayı Dinle
-          </button>
-          <button id="btnRunPageAnalysis" class="btn btn-sm btn-primary" title="Sayfanın CEFR seviye ve yapı analizini çalıştır">
-            📊 Seviye Analizi
-          </button>
-        </div>
-      </div>
-
       <!-- Kitap Sayfası -->
       <article id="bookSheet" class="book-sheet">
         <div class="book-header">
-          <div>
+          <div style="min-width:0; flex:1;">
             <h1 id="bookTitle" class="book-title">—</h1>
             <div id="bookMeta" class="book-meta"></div>
           </div>
-          <div id="bookCefrContainer"></div>
+          <div id="bookCefrContainer" style="flex-shrink:0;"></div>
         </div>
 
-        <div class="reader-hint">
-          <span>💡 Herhangi bir <strong>Almanca kelimeye dokun</strong> — bağlamdaki anlamını, artikelini, ayrılabilen fiil eşini ve gramer notunu gör.</span>
+        <div id="readerHint" class="reader-hint">
+          <span>💡 Kelimeye dokun → anlam &amp; artikel gör · Sağa/sola kaydır → sayfa çevir</span>
+          <button id="btnDismissHint" class="btn-hint-close" title="İpucunu gizle" aria-label="Gizle">✕</button>
         </div>
 
         <div id="bookContent" class="book-content"></div>
+
+        <!-- SAYFA GEÇİŞ ÇUBUĞU (KİTAP OKUYUCU TARZI) -->
+        <nav class="page-turn-bar" aria-label="Sayfa Geçişi">
+          <button id="btnPrevPage" class="btn btn-secondary page-turn-btn">
+            <span>←</span>
+            <span>Önceki</span>
+          </button>
+          <button id="btnPagePicker" class="page-indicator-btn" title="Sayfalar arasında seç">
+            <span id="pageIndicatorText">1 / 1</span>
+            <span style="font-size:10px; opacity:0.65;">▾</span>
+          </button>
+          <button id="btnNextPage" class="btn btn-secondary page-turn-btn">
+            <span>Sonraki</span>
+            <span>→</span>
+          </button>
+        </nav>
 
         <div class="book-footer-bar">
           <div class="legend-row">
@@ -125,7 +167,7 @@
             </span>
             <span class="legend-item">
               <span class="legend-swatch" style="background:#2563EB;"></span>
-              Önemli kelime
+              Kilit kelime
             </span>
             <span class="legend-item">
               <span class="legend-swatch" style="background:#9333EA;"></span>
@@ -133,7 +175,7 @@
             </span>
             <span class="legend-item">
               <span class="legend-swatch" style="background:var(--accent); height:2px;"></span>
-              Defterimde kayıtlı
+              Defterimde
             </span>
           </div>
           <span id="wordCountBadge"></span>
@@ -143,6 +185,10 @@
 
     <!-- RIGHT INSPECTOR: KELİME KARTI / SAYFA ANALİZİ / DEFTER -->
     <aside id="inspector" class="inspector">
+      <div class="inspector-mobile-bar mobile-only">
+        <div class="sheet-drag-pill"></div>
+        <button id="btnCloseInspector" class="btn btn-sm btn-secondary" aria-label="Ayrıntıyı Kapat">✕ Okumaya Dön</button>
+      </div>
       <div class="inspector-tabs">
         <button class="inspector-tab active" data-tab="word">🔍 Kelime</button>
         <button class="inspector-tab" data-tab="analysis">📊 Analiz</button>
@@ -195,16 +241,16 @@
   <!-- MOBILE BOTTOM NAVIGATION -->
   <nav class="mobile-nav" aria-label="Mobil Menü">
     <button class="mobile-nav-btn" data-mobile-view="library">
-      <span>📚</span><span>Kitaplık</span>
+      <span class="mnav-ico">📚</span><span>Kitaplık</span>
     </button>
     <button class="mobile-nav-btn active" data-mobile-view="reader">
-      <span>📖</span><span>Okuyucu</span>
+      <span class="mnav-ico">📖</span><span>Oku</span>
     </button>
     <button class="mobile-nav-btn" data-mobile-view="analysis">
-      <span>📊</span><span>Analiz</span>
+      <span class="mnav-ico">📊</span><span>Analiz</span>
     </button>
     <button class="mobile-nav-btn" data-mobile-view="vocab">
-      <span>📓</span><span>Defter</span>
+      <span class="mnav-ico">📓</span><span>Defter</span>
     </button>
   </nav>
 
@@ -305,7 +351,7 @@
 
         <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-secondary); cursor:pointer;">
           <input id="chkAutoAnalyze" type="checkbox" checked />
-          <span>Kaydettikten sonra sayfanın CEFR seviye & ayrılabilen fiil analizini otomatik çalıştır</span>
+          <span>Kaydettikten sonra sayfanın CEFR seviye &amp; ayrılabilen fiil analizini otomatik çalıştır</span>
         </label>
       </div>
       <div class="modal-footer">
@@ -319,7 +365,7 @@
   <div id="modalSettings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalSettingsTitle">
     <div class="modal">
       <div class="modal-header">
-        <h3 id="modalSettingsTitle">Ayarlar & Yapay Zeka Bağlantısı</h3>
+        <h3 id="modalSettingsTitle">Ayarlar &amp; Yapay Zeka Bağlantısı</h3>
         <button class="btn btn-icon" data-close-modal="modalSettings">✕</button>
       </div>
       <div class="modal-body">
@@ -333,7 +379,7 @@
           <div class="form-group">
             <label for="setProvider">AI Sağlayıcı</label>
             <select id="setProvider" class="input-field">
-              <option value="gemini">Google Gemini (Önerilen — Ücretsiz Kota & Vision)</option>
+              <option value="gemini">Google Gemini (Önerilen — Ücretsiz Kota &amp; Vision)</option>
               <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
             </select>
           </div>
@@ -372,7 +418,7 @@
 
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
           <div>
-            <div style="font-size:13px; font-weight:700;">Yedekleme (Kitaplık & Kelime Defteri)</div>
+            <div style="font-size:13px; font-weight:700;">Yedekleme (Kitaplık &amp; Kelime Defteri)</div>
             <div style="font-size:12px; color:var(--text-muted);">Verilerini JSON olarak dışa aktar veya başka cihazdan yükle.</div>
           </div>
           <div style="display:flex; gap:6px;">
